@@ -284,6 +284,35 @@ test('讣告写得正经，且游戏页能查「再也收不回去的事」', ()
   assert.ok(/卒于今夜/.test(death) || /卒于今夜/.test(html), '终局正文应是讣告体');
 });
 
+test('接口预设按钮只列实测能浏览器直连的三家', async () => {
+  const dom = makeDom(html);
+  const engineStub = {
+    RISK: { safe: { zh: '安全' }, risky: { zh: '冒险' }, deadly: { zh: '致命' } },
+    LIMITS: { hpStart: 260, dangerWarn: 40, dangerDivisor: 40 },
+    SEED_POOL: ['样本种子'],
+    classifyError: () => ({ kind: 'unknown', retry: 0, zh: '失败' }),
+    extractNarration: () => '',
+    stamp: () => '20261130-0000',
+    toMarkdown: () => '# x',
+    shareText: () => 'x',
+    narrationDump: () => 'x',
+    createEngine: () => ({ getState: () => ({ turn: 1, hp: 260, danger: 0, cards: [], options: [], log: [], facts: [] }),
+      snapshot: () => ({ turn: 1, hp: 260, danger: 0, cards: [], options: [], log: [], facts: [], aiScores: {} }) })
+  };
+  const fn = new Function('window', 'document', 'globalThis', 'console', 'HBJ', 'location', UI);
+  fn.call(dom.windowObj, dom.windowObj, dom.documentObj, dom.windowObj, console, engineStub, { protocol: 'https:' });
+
+  await dom.fire(dom.registry.get('preset-openrouter'), 'click');
+  assert.equal(dom.registry.get('cfg-base').value, 'https://openrouter.ai/api/v1');
+  assert.ok(dom.registry.get('cfg-model').value.includes('free'), 'OpenRouter 预设应给免费模型');
+
+  await dom.fire(dom.registry.get('preset-dashscope'), 'click');
+  assert.equal(dom.registry.get('cfg-base').value, 'https://dashscope.aliyuncs.com/compatible-mode/v1');
+
+  // 智谱免费但没有 CORS 头，不许出现在预设里
+  assert.ok(!html.includes('open.bigmodel.cn'), '不该把无 CORS 的免费服务做成预设');
+});
+
 /* ---------------- 连通性自检 ---------------- */
 async function bootForDiag(fetchImpl, locationObj) {
   const dom = makeDom(html);
