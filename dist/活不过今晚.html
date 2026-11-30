@@ -1,0 +1,2693 @@
+<!doctype html>
+<!--
+  这是【开发态入口】，它需要同目录下的 engine.js / noai-lite.js / noai-data.js 三个文件。
+  要发给别人（或任何「单文件」场景），请用 tools/bundle.mjs 产出的
+      dist/活不过今晚.html
+  那一个文件把引擎、扫描器、词库全内联了，什么都不缺。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>活不过今晚</title>
+<style>
+  :root {
+    --paper: #fafaf7;
+    --ink: #1a1a18;
+    --ink-muted: #6b675e;
+    --ink-subtle: #a09a8d;
+    --line: #d8d5cd;
+    --vermilion: #c3272b;
+    --font-serif: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif SC', 'Songti SC', 'SimSun', Georgia, serif;
+    --font-sans: 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--paper); color: var(--ink); }
+  body {
+    font-family: var(--font-serif);
+    font-size: 18px;
+    line-height: 1.9;
+    letter-spacing: 0.02em;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 40rem; margin: 0 auto; padding: 48px 24px 0; }
+  header { padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+  header h1 {
+    margin: 0;
+    font-size: 40px;
+    font-weight: 400;
+    line-height: 1.4;
+    letter-spacing: 0.12em;
+  }
+  .meta {
+    margin: 10px 0 0;
+    font-family: var(--font-sans);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--ink-subtle);
+  }
+  .screen { display: none; padding: 64px 0 0; }
+  .screen.on { display: block; }
+  h2 {
+    font-size: 22px;
+    font-weight: 400;
+    letter-spacing: 0.08em;
+    margin: 0 0 24px;
+  }
+  p.lead { margin: 0 0 32px; color: var(--ink-muted); }
+  .field { margin-bottom: 32px; }
+  .field label {
+    display: block;
+    font-family: var(--font-sans);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--ink-subtle);
+    margin-bottom: 10px;
+  }
+  input[type="text"], input[type="password"], textarea {
+    width: 100%;
+    font-family: var(--font-serif);
+    font-size: 15px;
+    line-height: 1.8;
+    color: var(--ink);
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 8px 0;
+    outline: none;
+    border-radius: 0;
+  }
+  textarea { resize: vertical; min-height: 76px; }
+  input::placeholder, textarea::placeholder { color: var(--ink-subtle); }
+  input:focus, textarea:focus { border-bottom-color: var(--ink); }
+  .hint {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    line-height: 1.8;
+    letter-spacing: 0.04em;
+    color: var(--ink-subtle);
+    margin: 10px 0 0;
+  }
+  button {
+    font-family: var(--font-serif);
+    color: var(--ink);
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+  }
+  .btn-main {
+    display: block;
+    width: 100%;
+    text-align: center;
+    padding: 18px 0;
+    margin-top: 40px;
+    font-size: 17px;
+    letter-spacing: 0.3em;
+    border-top: 1px solid var(--ink);
+    border-bottom: 1px solid var(--ink);
+  }
+  .btn-main:hover { background: #f2f1ec; }
+  .btn-main:disabled { color: var(--ink-subtle); border-color: var(--line); cursor: default; background: transparent; }
+  .linkish {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    letter-spacing: 0.15em;
+    color: var(--ink-muted);
+    border-bottom: 1px solid var(--line);
+    padding: 0 0 2px;
+  }
+  .linkish:hover { color: var(--ink); border-bottom-color: var(--ink); }
+  /* 状态行 */
+  .status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0;
+    margin: 0 0 40px;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 16px;
+  }
+  .status span {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    color: var(--ink-muted);
+    padding: 0 16px;
+    border-left: 1px solid var(--line);
+  }
+  .status span:first-child { padding-left: 0; border-left: 0; }
+  .status b { font-weight: 400; color: var(--ink); letter-spacing: 0.06em; }
+  .status .hp b { font-size: 16px; letter-spacing: 0.04em; }
+  .status .danger-critical b { color: var(--vermilion); }
+  .echo {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    color: var(--ink-subtle);
+    margin: 0 0 20px;
+    min-height: 1.2em;
+  }
+  /* 正文 */
+  .narration {
+    font-size: 19px;
+    line-height: 1.95;
+    letter-spacing: 0.02em;
+    white-space: pre-wrap;
+    min-height: 12em;
+    margin: 0 0 48px;
+  }
+  .narration .caret { color: var(--ink-subtle); }
+  /* 选项 */
+  .options { margin: 0 0 24px; }
+  .opt {
+    display: block;
+    width: 100%;
+    text-align: left;
+    font-size: 18px;
+    line-height: 1.7;
+    padding: 20px 0;
+    border-top: 1px solid var(--line);
+  }
+  .opt:last-of-type { border-bottom: 1px solid var(--line); }
+  .opt:hover { background: #f2f1ec; }
+  .opt:disabled { color: var(--ink-subtle); cursor: default; background: transparent; }
+  .opt .risk {
+    display: inline-block;
+    min-width: 3.4em;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    margin-right: 14px;
+    vertical-align: 1px;
+  }
+  .risk-safe { color: var(--ink-subtle); }
+  .risk-risky { color: var(--ink-muted); }
+  .risk-deadly { color: var(--ink); }
+  .risk-safe { color: var(--ink-subtle); }
+  .risk-risky { color: var(--ink-muted); }
+  .risk-deadly { color: var(--ink); }
+  .opt .label { letter-spacing: 0.03em; }
+  .opt-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+  .dice-line {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    color: var(--ink-subtle);
+    margin: 24px 0 0;
+    min-height: 1.6em;
+  }
+  .dice-line em { font-style: normal; color: var(--ink-muted); }
+  details { margin-top: 40px; }
+  details summary {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--ink-subtle);
+    cursor: pointer;
+    list-style: none;
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+  }
+  details summary::-webkit-details-marker { display: none; }
+  details table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+  details th, details td {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+    text-align: left;
+    padding: 6px 8px 6px 0;
+    border-bottom: 1px solid var(--line);
+    font-weight: 400;
+  }
+  details th { color: var(--ink-subtle); letter-spacing: 0.2em; }
+  .notice {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    line-height: 1.8;
+    letter-spacing: 0.06em;
+    color: var(--ink-muted);
+    border-left: 2px solid var(--line);
+    padding-left: 12px;
+    min-height: 1.6em;
+    margin: 24px 0 0;
+  }
+  .deed-list { list-style: none; margin: 16px 0 0; padding: 0; }
+  .deed-list li {
+    font-size: 14px;
+    line-height: 1.9;
+    color: var(--ink-muted);
+    border-bottom: 1px solid var(--line);
+    padding: 8px 0;
+  }
+  .deed-list li em {
+    font-style: normal;
+    font-family: var(--font-sans);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    color: var(--ink-subtle);
+    margin-right: 12px;
+  }
+  /* 终局 */
+  .seal {
+    width: 92px;
+    height: 92px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--vermilion);
+    color: #fff;
+    font-size: 20px;
+    letter-spacing: 0.1em;
+    line-height: 1.3;
+    text-align: center;
+    transform: rotate(-2deg);
+    margin: 8px 0 40px;
+  }
+  .death-title { font-size: 30px; font-weight: 400; letter-spacing: 0.1em; margin: 0 0 16px; }
+  .death-body p { margin: 0 0 14px; color: var(--ink-muted); }
+  .death-body b { font-weight: 400; color: var(--ink); }
+  .death-body .label {
+    display: block;
+    font-family: var(--font-sans);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--ink-subtle);
+    margin: 20px 0 0;
+  }
+  .actions { display: flex; flex-wrap: wrap; gap: 24px; margin: 40px 0 0; }
+  .history { margin-top: 64px; }
+  .history ul { list-style: none; margin: 0; padding: 0; }
+  .history li {
+    border-top: 1px solid var(--line);
+    padding: 16px 0;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    color: var(--ink-muted);
+  }
+  .history li .seed { display: block; font-family: var(--font-serif); font-size: 14px; color: var(--ink); margin-bottom: 6px; }
+  footer {
+    margin-top: 96px;
+    padding: 24px 0 48px;
+    border-top: 1px solid var(--line);
+    font-family: var(--font-sans);
+    font-size: 11px;
+    line-height: 1.9;
+    letter-spacing: 0.06em;
+    color: var(--ink-subtle);
+  }
+  footer p { margin: 0 0 8px; }
+  @media (max-width: 600px) {
+    .wrap { padding: 32px 20px 0; }
+    header h1 { font-size: 30px; letter-spacing: 0.1em; }
+    .narration { font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>活不过今晚</h1>
+    <p class="meta">内容由 AI 实时生成 · 16+ · 虚构内容，可能引起不适</p>
+    <p class="notice" id="boot-error" hidden></p>
+  </header>
+
+  <!-- 设置 -->
+  <section id="screen-setup" class="screen">
+    <h2>先给它一把钥匙</h2>
+    <p class="lead">这个故事没有剧本，每一句都由你自己的 API Key 现场生成。</p>
+    <div class="field">
+      <label>接口地址（OpenAI 兼容）</label>
+      <input id="cfg-base" type="text" placeholder="https://api.deepseek.com/v1" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="field">
+      <label>模型</label>
+      <input id="cfg-model" type="text" placeholder="deepseek-chat" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="field">
+      <label>你的 API Key</label>
+      <input id="cfg-key" type="password" placeholder="在这里粘贴你的 Key" autocomplete="off" spellcheck="false">
+      <p class="hint">Key 只存在你这一台浏览器的本地存储里，只发给上面这个接口地址；页面不上传任何数据到任何作者服务器。建议用一个单独的小额 Key。</p>
+      <p class="hint">还没有 Key？去 <a href="https://platform.deepseek.com/" target="_blank" rel="noreferrer noopener">platform.deepseek.com</a> 注册、充一点钱、创建一个。它是给你自己用的，不经过我。</p>
+      <p class="hint" id="file-hint" hidden><b>你现在是双击本地文件打开的（file://）。</b>多数情况下能直接连；如果下面「测一下」连不上，说明这个接口不允许 file:// 页面直连——把页面放到一个 https 地址（例如 GitHub Pages）再打开。</p>
+      <p class="hint" id="cfg-diag"></p>
+    </div>
+    <div class="field">
+      <label>锚段（可选）：贴一段你认可的语感</label>
+      <textarea id="cfg-anchor" placeholder="从任何你喜欢的中文里挑一段贴进来，它会成为叙述语感的锚。留空则只用默认的叙述者基因卡。"></textarea>
+      <p class="hint">它只影响「怎么写」，不影响「写什么」。系统会要求模仿它的句长与呼吸，但不许抄它的词句与专名。</p>
+    </div>
+    <p class="hint" id="cfg-local-note" hidden>检测到同目录的本地预填文件，它的优先级最高，会覆盖这里的设置。</p>
+    <p class="notice" id="cfg-notice"></p>
+    <button class="btn-main" id="btn-save">存 好</button>
+    <p class="hint"><button class="linkish" id="btn-diag">测一下能不能连上</button>（发一个 1 token 的请求，几十毫秒，费用可以忽略）</p>
+  </section>
+
+  <!-- 开局 -->
+  <section id="screen-start" class="screen">
+    <h2>今晚</h2>
+    <p class="lead">留空就由它替你挑一个夜晚。</p>
+    <div class="field">
+      <label>种子：世界观与主角（可以留空）</label>
+      <textarea id="seed-input" placeholder="例：末世废土，一个修收音机的女人，靠捡旧电池换一个睡觉的地方"></textarea>
+      <p class="hint"><button class="linkish" id="btn-lucky">随便给我一个</button></p>
+    </div>
+    <div class="field">
+      <label>今晚的规则（只有三条）</label>
+      <p class="hint">
+        选项分<b>安全</b>、<b>冒险</b>、<b>致命</b> 三档。<br>
+        <b>安全</b>——不会受伤，但什么也带不走；局势只会越来越糟，你还是会慢慢地死。<br>
+        <b>冒险</b>——可能换来一张<b>底牌</b>（致命的那一下它会替你死一次），偶尔也能捡到东西。<br>
+        <b>致命</b>——最疼，也最可能让你把东西带出去；代价是这一晚通常撑不长。
+      </p>
+    </div>
+    <p class="notice" id="start-notice"></p>
+    <button class="btn-main" id="btn-start">醒 过 来</button>
+    <div class="actions" id="resume-box" hidden>
+      <button class="linkish" id="btn-resume">接着上一局（第 <span id="resume-turn">1</span> 回合）</button>
+    </div>
+    <div class="actions">
+      <button class="linkish" id="btn-settings">改 Key / 换模型</button>
+    </div>
+  </section>
+
+  <!-- 游戏 -->
+  <section id="screen-game" class="screen">
+    <p class="echo" id="choice-echo"></p>
+    <div class="narration" id="narration"></div>
+    <div class="options" id="options"></div>
+    <p class="echo" id="keepsake-line"></p>
+    <div class="actions">
+      <button class="linkish" id="btn-random">让运气替我选</button>
+    </div>
+    <p class="notice" id="game-notice"></p>
+    <details id="facts-box">
+      <summary>再也收不回去的事</summary>
+      <ul class="deed-list" id="facts-list"></ul>
+    </details>
+    <details id="rules-box">
+      <summary>规则</summary>
+      <p class="hint" id="rules-text">
+        选项分<b>安全</b>、<b>冒险</b>、<b>致命</b> 三档。<br>
+        <b>安全</b>——不会受伤，但什么也带不走；局势只会越来越糟，你还是会慢慢地死。<br>
+        <b>冒险</b>——可能换来一张<b>底牌</b>（致命的那一下它会替你死一次），偶尔也能捡到东西。<br>
+        <b>致命</b>——最疼，也最可能让你把东西带出去；代价是这一晚通常撑不长。
+      </p>
+    </details>
+  </section>
+
+  <!-- 终局 -->
+  <section id="screen-death" class="screen">
+    <div class="seal">活不过</div>
+    <h2 class="death-title" id="death-title">讣　告</h2>
+    <div class="death-body" id="death-body"></div>
+    <div class="actions">
+      <button class="linkish" id="btn-export">导出对局记录（含数值，调参用）</button>
+      <button class="linkish" id="btn-export-text">导出全部正文（.txt，供扫描）</button>
+      <button class="linkish" id="btn-share">复制死亡战报</button>
+      <button class="linkish" id="btn-same-seed">用这个种子再来一次</button>
+      <button class="linkish" id="btn-again">换一个种子</button>
+      <button class="linkish" id="btn-settings-2">改 Key / 换模型</button>
+    </div>
+    <div class="history" id="history-box" hidden>
+      <h2>你死过的那些晚上</h2>
+      <ul id="history-list"></ul>
+    </div>
+  </section>
+
+  <footer>
+    <p>用你自备的 API Key 驱动，与深度求索无隶属关系。本页不使用任何厂商商标或标识。</p>
+    <p>没有后端，没有账号，没有统计。刷新页面能接着上一局，关掉浏览器就什么都不剩。</p>
+  </footer>
+</div>
+
+
+<script>
+/* 自动生成，不要手改。
+ * 来源：dsh-novel-forge v1.11.1（Apache-2.0，见 vendor/LICENSE-dsh-novel-forge）
+ *   vendor/noai-lexicon.json  → noai 八维词库（version 3）
+ *   vendor/style-lexicon.json → 文风六维词库（version 1）
+ * 重新生成：node tools/gen-noai-data.mjs
+ */
+(function (root, data) {
+  if (typeof module === 'object' && module.exports) module.exports = data;
+  else root.__HBJ_LEXICONS__ = data;
+})(typeof globalThis !== 'undefined' ? globalThis : this, {"noai":{"version":3,"note":"去AI味词库。cliche=模板句（出现即计）；stock=库存词（按千字密度计）；defaultword=AI 默认值词（动作/身体部位的默认选项，按千字密度计）；emotion=情绪直写；templates=句式模板与标点滥用；summary=段尾总结腔；gesture=标志小动作（跨章频次判据用，见 lib/noai-cross.js）。v2 并入 D 项目 text_humanizer.py 的 7 类词表：AI高频词/弱化副词→stock，意义膨胀+通用结论套话→cliche，段首总结句→templates.summaryPatterns，排比三连→templates.paired，正式语体入侵→stock。 v3：每条规则带条目级身份 enabled/minHits/perKilo/evidence。判定口径：命中数 ≥ minHits 且千字密度 ≥ perKilo 才算该条命中；字段缺失时回退全局口径（minHits=1、perKilo=0 即「命中即计」）。enabled:false 的条目保留在库中参与解析、不参与判定。evidence 记录该条的支撑样本（历史条目统一标「历史遗留，待补」，不得编造）。templates.markers 是常量（省略号/破折号字面量），不是规则条目，故不参与本约定。","cliche":[{"pattern":"眼底闪过一丝","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"眼中闪过一丝","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"眸中闪过一丝","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"眼里闪过一丝","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"嘴角勾起一抹","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"嘴角勾起一丝","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"勾起一抹弧度","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"一抹弧度","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"空气仿佛凝固","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"空气骤然凝固","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"时间仿佛静止","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"时间仿佛在这一刻","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"心中一紧","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"心头一紧","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"心里一紧","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"心中一颤","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"心头一颤","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"瞳孔骤缩","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"瞳孔一缩","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"瞳孔猛地一缩","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"呼吸一滞","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"呼吸骤然一滞","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"不由得","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"不由自主地","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"下意识地","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"似乎在诉说着","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"仿佛在诉说","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"像是在诉说","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"见证着","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"诉说着","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"彰显着","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"昭示着","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"他的眼中","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"她的眼中","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"眼底深处","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"目光深处","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"声音里带着一丝","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"语气里带着一丝","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"话里带着一丝","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"一种名为","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"名为 xx 的情绪","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"仿佛要将","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"仿佛要将这一切","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"无声的","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"无形的压力","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"让人窒息","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"令人窒息","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"一丝不易察觉的","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"一丝不易察觉","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"深深地看了一眼","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"深深看了一眼","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"深深的看了一眼","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"意味深长地","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"意味深长的","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"若有所思","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"若有所思地","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"缓缓开口","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"缓缓说道","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"缓缓地开口","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"沉声道","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"淡淡道","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"轻声道","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"幽幽道","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"语气平静得","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"平静得可怕","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"平静得让人","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"笑容里藏着","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"笑容不变","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"如临大敌","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"如释重负","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"语言在这一刻","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"千言万语","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"尽在不言中","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"一切尽在不言","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"命运的车轮","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"命运的齿轮","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"冥冥之中","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"一股莫名的","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"一股寒意","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"一股暖流","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"从心底涌起","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"从心底升起","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"脸色微变","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"脸色一变","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"面色一沉","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"脸色骤变","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"身体一僵","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"身形一晃","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"身躯一震","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"握紧了拳头","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"攥紧了拳头","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"拳头攥得发白","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"指甲深深掐进","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"掐进掌心","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"咬了咬牙","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"咬紧牙关","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"咬了咬牙关","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"夜色如水","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"夜色深沉","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"暮色四合","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"月色如水","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"星光璀璨","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"微风拂过","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"清风拂过","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"晚风拂过","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"空气里弥漫着","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"空气中弥漫着","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"阳光透过","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"阳光洒在","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"月光洒在","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"尘埃落定","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"落定","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"破晓","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"黎明前的黑暗","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"新的篇章","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"翻开了新的一页","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"属于他的时代","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"属于自己的道路","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"这一刻，他明白了","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"这一刻，她明白了","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"他知道自己","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"他知道，从这一刻起","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"再也不是当初","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"早已不是当初","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"意义深远","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"影响深远","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"意义非凡","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"令人叹为观止","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"叹为观止","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"前所未有","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"史无前例","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"深入人心","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"可谓","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"堪称","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"不得不说","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"值得一提的是","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"毋庸置疑","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"不容置疑","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"展望未来","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"未来可期","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"前途无量","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"前景广阔","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"大有可为","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"方兴未艾","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"相信未来","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"充满希望","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"充满期待","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"前程似锦","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"大展宏图","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"}],"stock":[{"pattern":"一丝","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"一抹","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"一缕","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"刹那","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"瞬间","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"顿时","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"霎时","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"蓦然","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"骤然","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"陡然","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"忽然间","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"仿佛","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"似乎","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"宛如","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"恍若","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"犹如","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"好似","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"极其","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"无比","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"异常","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"格外","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"分外","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"深深","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"缓缓","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"轻轻","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"默默","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"静静","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"悄悄","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"隐隐","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"微微","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"悄然","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"骤然间","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"不禁","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"宛若","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"仿若","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"映入眼帘","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"涌入眼帘","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"跃入眼帘","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"此时此刻","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"就在此时","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"恰在此时","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"在这一刻","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"心中暗道","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"心中暗想","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"暗自思忖","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"心中一动","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"心中一凛","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"心念一动","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"淡淡地说","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"淡然道","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"漠然道","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"神情一凛","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"眉头微皱","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"身形一顿","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"脚步一顿","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"身子微微一颤","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"目光如炬","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"目光深邃","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"深邃的眸子","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"嘴角微扬","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"感慨良多","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"不禁感叹","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"情不自禁","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"慢慢","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"渐渐","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"暗暗","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"徐徐","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"于是乎","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"然而事实上","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"然而实际上","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"理所当然","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"一方面","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"另一方面","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"与此同时","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"从而","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"因而","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"诚然","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"}],"defaultword":[{"pattern":"摩挲","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"轻笑","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"眼底","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"唇角","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"眉梢","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"气息","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"心口","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"指节","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"喉结","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"喉咙","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"}],"gesture":[{"pattern":"摩挲","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"轻笑","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"嘴角微扬","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"嘴角勾起","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"挑眉","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"耸肩","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"轻咳一声","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"揉了揉太阳穴","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"喉结滚","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"指节发白","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"眼神一凛","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"嘴角抽搐","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"}],"emotion":{"patterns":[{"pattern":"(很|十分|非常|无比|极其|异常|说不出的)(愤怒|悲伤|高兴|开心|害怕|恐惧|紧张|激动|失望|绝望|欣慰|心痛|难过|委屈|兴奋|尴尬)","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"感到(一阵)?(愤怒|悲伤|高兴|开心|害怕|恐惧|紧张|激动|失望|绝望|欣慰|心痛|难过|委屈|不安|温暖)","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"心中(涌起|升起|泛起|掠过|闪过)(一丝|一抹|一股|一阵)?(愤怒|悲伤|喜悦|酸楚|暖意|寒意|快意|苦涩|感动|失落)","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"(怒火|恨意|悔意|愧疚|委屈|悲伤)瞬间(涌上|爬上|占据)","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"心如刀绞","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"心如死灰","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"喜极而泣","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"悲从中来","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"}],"singles":[{"pattern":"心中五味杂陈","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"百感交集","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"思绪万千","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"心乱如麻","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"pattern":"五味杂陈","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"}]},"templates":{"paired":[{"name":"不是…而是…","regex":"不是[^。！？\\n]{1,24}[，,]\\s{0,2}而是","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"name":"与其说…不如说","regex":"与其说[^。！？\\n]{1,30}不如说","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"name":"与其…不如","regex":"与其[^。！？\\n]{1,24}不如","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"name":"如果…那么…","regex":"如果[^。！？\\n]{1,30}那么","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"name":"既…又…","regex":"既[^。！？\\n]{1,16}又","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"name":"一边…一边…","regex":"一边[^。！？\\n]{1,16}一边","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"name":"排比三连","regex":"(?<=^|[\\n。！？；])[ \\t]*([\\u4e00-\\u9fff]{1,2})(?!了|着|过|不|没|是)[^，。！？；\\n]{1,8}[，、][ \\t]*\\1(?!了|着|过|不|没|是)[^，。！？；\\n]{1,8}[，、][ \\t]*\\1(?!了|着|过|不|没|是)[^，。！？；\\n]{1,8}[。！？]","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"}],"summaryPatterns":[{"name":"段尾升华","regex":"[。！？」」]\\s{0,1}这(让|使|令|是)[^。！？\\n]{2,24}[。！？]","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"name":"或许这就是","regex":"或许，?这就是","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"name":"仿佛在告诉","regex":"仿佛(在告诉|在提醒|在说)","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"},{"name":"段首总结句","regex":"(?:^|\\n)\\s*(?:总的来说|总而言之|综上所述|由此可见|不难看出|显而易见|值得注意的是|不容忽视的是|更重要的是|尤其值得一提|事实上|实际上|说到底|换句话说|简而言之)","enabled":true,"minHits":1,"perKilo":0,"evidence":"历史遗留，待补"}],"markers":{"ellipsis":"……","dash":"——"}}},"style":{"version":1,"note":"文笔六维与氛围光谱词库（与 noai-lexicon.json / diagnose-lexicon.json 同一约定）。纪律：宁漏勿误——加词前先问会不会误伤正常文本。dynamicParticles 是动态助词字符集字符串；diNounEndings 是「X地」名词词素排除表；moodAxes 每轴一组高置信词，measureMood 内部会去重兜底。","hedgeWords":["似乎","仿佛","好像","大概","也许","或许","可能","像是","隐约","依稀","差不多","八成","兴许","恍若","貌似","好似","疑似","说不清","说不准","不知怎的"],"abstractSuffixes":["感","性","度","绪","念","意","命","运","缘","罪","怨","恨","哀","惧","耻","愧","志","望","欲","魂","魄","灵","梦","寂","寞","孤","独","茫","惑","悟"],"actionVerbs":["推","拉","抓","拿","抱","举","抬","踢","踩","打","拍","敲","砸","扔","丢","接","递","握","捏","拧","扯","撕","拔","插","刺","砍","劈","割","放","摆","搁","挂","贴","塞","灌","倒","泼","洒","翻","卷","铺","盖","叠","折","脱","穿","戴","摘","开","关","锁","按","压","撞","碰","触","摸","抚","揉","搓","擦","抹","洗","刷","扫","挖","埋","堆","修","补","缝","织","绑","扎","蒙","罩","捂","挡","遮","掩","藏","躲","避","逃","追","赶","跑","奔","冲","闯","跨","跳","爬","攀","登","降","升","沉","浮","荡","摇","晃","抖","颤","停","立","坐","躺","跪","蹲","站","靠","趴","转","回","返","退","落","哭","笑","喊","叫","嚷","吼","骂","斥","叹","喘","吞","咬","舔","嗅","闻","听","看","望","瞧","盯","瞪","瞥","瞟","瞄","读","写","画","刻","雕","铸","炼","烧","煮","炒","炸","烤","嚼","喝","饮","吐","淌","涌","冒","射","溅","裂","碎","破","赢","输","借","还","付","收","送","寄","交","夺","抢","偷","盗","搜","查","寻","找","觅","探","挣","搏","抗","防","守","护","救","帮","扶","领","引","教","训","激","鼓","振","挥","攥","拎","扛","挑","担","撬","戳","扒","掏","拂","掸","扑","扇","燃","焚","灼","烫","熬","烹","拌","搅","啃","吮"],"dynamicParticles":"了着过起住上下进出开完掉","diNounEndings":["地上","地下","地方","土地","地面","地区","地位","地铁","地图","地板","地道","地理","地球","地域","地点","地址","原地","当地","特地","墓地","产地","场地","落地","阵地","田地","旱地","湿地","耕地","草地","雪地","山地","坡地","林地","园地","荒地","宝地","圣地","禁地","腹地","属地","领地","封地","外地","洼地","谷地","泥地","大地","平地","内地","目的地"],"moodAxes":[{"key":"heroic","label":"热血","words":["热血","燃烧","咆哮","怒吼","奋起","不退","死战","血性","战意","嘶吼","冲杀","拼命"]},{"key":"mystery","label":"悬疑","words":["谜","线索","疑点","真相","蹊跷","破绽","隐情","端倪","古怪","蛛丝马迹","不对劲"]},{"key":"dread","label":"惊悚","words":["毛骨悚然","寒毛","阴影","低语","渗人","瘆","诡","阴风","漆黑","死寂","窥视","爬过脊背"]},{"key":"oppressive","label":"压抑","words":["喘不过","沉甸甸","压得","透不过","窒息","沉默","钉在","抬不起","喘息","愈发沉重","黑云","阴沉"]},{"key":"sweet","label":"甜宠","words":["心跳","脸红","耳根","抿嘴","撒娇","牵起","揉了揉","暖暖","甜","偷偷看","红着脸","小声说"]},{"key":"tender","label":"温情","words":["温热","窝心","守着","端来","掖好","絮叨","唠叨","热乎","踏实","安顿","惦记","招呼"]},{"key":"grief","label":"悲情","words":["哭","泪","颤抖","哽咽","葬","再也","最后一","遗","灵","白花","跪在","恸"]},{"key":"humor","label":"诙谐","words":["嘿","嘚瑟","翻白眼","撇嘴","贫嘴","打趣","逗","乐了","扑哧","憋笑","煞有介事","一本正经地"]},{"key":"thrill","label":"爽感","words":["反杀","翻盘","打脸","局势逆转","哗然","倒吸","沸腾","震惊","一拳","干净利落","手起刀落","痛快"]},{"key":"arcane","label":"神秘","words":["符文","阵法","古卷","预言","封印","禁忌","秘辛","上古","失传","低吟","铭刻","隐世"]},{"key":"grim","label":"肃杀","words":["刀光","杀气","凌厉","冷冽","寒光","剑锋","血腥","尸","铁血","锋利","绞杀","斩"]},{"key":"desolate","label":"苍凉","words":["废墟","荒","锈","枯","尘埃","残","断壁","黄沙","暮色","风化","褪色","空荡"]}]}});
+
+</script>
+<script>
+/* noai-lite.js —— 结构性去 AI 味扫描（纯本地、零模型、零网络）
+ *
+ * 来源与许可：port of dsh-novel-forge v1.11.1 `lib/noai.js`（Apache-2.0，
+ * 见 vendor/LICENSE-dsh-novel-forge）。算法、词库、权重与原实现一致；
+ * 本文件对原文件的改动只有三处，且都在头部注释与本段说明里记录了：
+ *   1. ESM → UMD（浏览器经典脚本 + node 双用；file:// 下浏览器禁止 module）；
+ *   2. 词库从 import JSON 改为注入（noai-data.js，见 tools/gen-noai-data.mjs）；
+ *   3. 新增 scanShort / shingleOverlap / review 三个面向「每回合 300–600 字」的函数，
+ *      原实现假设一「章」几千字，短样本上部分维度是噪声（见下）。
+ * splitParagraphs / maskWhitelistSpans 原实现在 lib/paragraphs.js 与
+ * lib/style-whitelist.js，这里按同口径重写了最小版本。
+ *
+ * 八维（越高越 AI）：cliche 模板句 / stock 库存词密度 / emotion 情绪直写 /
+ * template 句式模板+标点滥用 / structure 段落句长方差 / dilution 信息稀释 /
+ * formula 断章公式 / defaultword AI 默认值词。判定结果只是证据，不是判决。
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory(require('./noai-data.js'));
+  } else {
+    root.HBJ_NOAI = factory(root.__HBJ_LEXICONS__);
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (DATA) {
+  'use strict';
+
+  if (!DATA || !DATA.noai) {
+    // 词库没加载上时不要炸整个游戏：扫描退化为「不判定」
+    return {
+      available: false,
+      scan: function () { return null; },
+      scanShort: function () { return null; },
+      scanPhrases: function () { return { counts: {}, issues: [] }; },
+      shingleOverlap: function () { return 0; },
+      review: function () { return null; },
+      LEXICON_VERSION: null
+    };
+  }
+
+  const lexicon = DATA.noai;
+  const styleLexicon = DATA.style || null;
+
+  /* ---------------- 词库口径（与原实现一致） ---------------- */
+  function ruleText(entry) { return typeof entry === 'string' ? entry : entry.pattern; }
+
+  function entryQualifies(count, chars, entry) {
+    if (typeof entry === 'string') return count > 0;
+    if (entry.enabled === false) return false;
+    if (count <= 0) return false;
+    const minHits = Number.isFinite(entry.minHits) ? entry.minHits : 1;
+    if (count < minHits) return false;
+    const perKilo = Number.isFinite(entry.perKilo) ? entry.perKilo : 0;
+    if (perKilo <= 0) return true;
+    if (chars <= 0) return false;
+    return (count * 1000) / chars >= perKilo;
+  }
+
+  function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+
+  function densityScore(count, chars, t0, t1) {
+    if (chars === 0) return 0;
+    const per1k = (count * 1000) / chars;
+    return Math.round(100 * clamp01((per1k - t0) / (t1 - t0)));
+  }
+
+  function lineOf(text, index) {
+    let line = 1;
+    for (let i = 0; i < index && i < text.length; i += 1) if (text[i] === '\n') line += 1;
+    return line;
+  }
+
+  function std(values) {
+    if (values.length < 2) return 0;
+    const mean = values.reduce((a, b) => a + b, 0) / values.length;
+    const variance = values.reduce((a, b) => a + (b - mean) ** 2, 0) / values.length;
+    return Math.sqrt(variance);
+  }
+
+  function coefficientOfVariation(values) {
+    if (values.length === 0) return 0;
+    const mean = values.reduce((a, b) => a + b, 0) / values.length;
+    if (mean === 0) return 0;
+    return std(values) / mean;
+  }
+
+  function countAll(text, needle) {
+    const hay = String(text == null ? '' : text);
+    const n = String(needle == null ? '' : needle);
+    if (n === '') return 0;
+    let count = 0;
+    let idx = hay.indexOf(n);
+    while (idx !== -1) { count += 1; idx = hay.indexOf(n, idx + n.length); }
+    return count;
+  }
+
+  function scoreFromCv(cv) {
+    return Math.round(95 * clamp01((0.55 - cv) / 0.55)) + 5 * (cv < 0.1 ? 1 : 0);
+  }
+
+  /* ---------------- 两个被依赖的小工具（同口径最小实现） ---------------- */
+  function splitParagraphs(text) {
+    return String(text == null ? '' : text)
+      .replace(/\r/g, '')
+      .split(/\n+/)
+      .map(function (s) { return s.trim(); })
+      .filter(function (s) { return s.length > 0; });
+  }
+
+  const MASK_CHAR = '\u0000';
+
+  function maskWhitelistSpans(text, whitelist) {
+    let out = String(text == null ? '' : text);
+    const list = Array.isArray(whitelist) ? whitelist : [];
+    for (let i = 0; i < list.length; i += 1) {
+      const span = String(list[i] || '');
+      if (!span) continue;
+      out = out.split(span).join(MASK_CHAR.repeat(span.length));
+    }
+    return { text: out };
+  }
+
+  function emptyCategories() {
+    return {
+      cliche: { score: 0, total: 0, hits: [] },
+      stock: { score: 0, total: 0, hits: [] },
+      emotion: { score: 0, total: 0, hits: [] },
+      template: { score: 0, paired: 0, summary: 0, ellipsis: 0, dash: 0, hits: [] },
+      structure: { score: 0, paraCount: 0, avgPara: 0, paraCv: 0, sentCv: 0 },
+      dilution: { score: 0, bigramRate: 0, dePerSentence: 0 },
+      formula: { score: 0, endFormula: false, exclaimShort: 0, exclaimRatio: 0 },
+      defaultword: { score: 0, total: 0, hits: [] }
+    };
+  }
+
+  const WEIGHTS = { cliche: 0.17, stock: 0.12, emotion: 0.12, template: 0.17, structure: 0.15, dilution: 0.11, formula: 0.09, defaultword: 0.07 };
+  const LEVELS = [[20, '清爽'], [40, '轻微'], [60, '明显'], [Number.POSITIVE_INFINITY, '严重']];
+
+  /* ---------------- 八维扫描（与原实现逐条对齐） ---------------- */
+  function scan(text, opts) {
+    const o = opts || {};
+    const topK = o.topK || 8;
+    const whitelist = o.whitelist || [];
+    const raw = maskWhitelistSpans(String(text == null ? '' : text), whitelist).text;
+    const chars = raw.replace(/\s/g, '').length;
+    if (chars === 0) {
+      return { score: 0, level: '清爽', chars: 0, categories: emptyCategories(), topIssues: ['（空文本）'] };
+    }
+
+    // ① cliche 模板句
+    const clicheHits = [];
+    let clicheCount = 0;
+    lexicon.cliche.forEach(function (entry) {
+      const phrase = ruleText(entry);
+      let count = 0;
+      const lines = [];
+      let idx = raw.indexOf(phrase);
+      while (idx !== -1) {
+        count += 1;
+        if (lines.length < 3) lines.push(lineOf(raw, idx));
+        idx = raw.indexOf(phrase, idx + phrase.length);
+      }
+      if (entryQualifies(count, chars, entry)) { clicheCount += count; clicheHits.push({ term: phrase, count: count, lines: lines }); }
+    });
+    clicheHits.sort(function (a, b) { return b.count - a.count; });
+    const clicheScore = densityScore(clicheCount, chars, 0.8, 6);
+
+    // ② stock 库存词
+    const stockHits = [];
+    let stockCount = 0;
+    lexicon.stock.forEach(function (entry) {
+      const term = ruleText(entry);
+      const count = countAll(raw, term);
+      if (entryQualifies(count, chars, entry)) {
+        stockCount += count;
+        stockHits.push({ term: term, count: count, per1k: Math.round(((count * 1000) / chars) * 10) / 10 });
+      }
+    });
+    stockHits.sort(function (a, b) { return b.count - a.count; });
+    const stockScore = densityScore(stockCount, chars, 6, 22);
+
+    // ③ emotion 情绪直写
+    const emotionHits = [];
+    let emotionCount = 0;
+    const emotionRules = []
+      .concat((lexicon.emotion.patterns || []).map(function (entry) { return { entry: entry, source: ruleText(entry) }; }))
+      .concat((lexicon.emotion.singles || []).map(function (entry) {
+        return { entry: entry, source: ruleText(entry).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') };
+      }));
+    emotionRules.forEach(function (rule) {
+      const re = new RegExp(rule.source, 'g');
+      const found = [];
+      let m = re.exec(raw);
+      while (m !== null) { found.push({ match: m[0], index: m.index }); m = re.exec(raw); }
+      if (!entryQualifies(found.length, chars, rule.entry)) return;
+      emotionCount += found.length;
+      found.forEach(function (f) {
+        if (emotionHits.length < topK * 2) emotionHits.push({ match: f.match, line: lineOf(raw, f.index) });
+      });
+    });
+    const emotionScore = densityScore(emotionCount, chars, 0.5, 5);
+
+    // ④ template 句式模板 + 标点滥用
+    const templateHits = [];
+    let pairedCount = 0;
+    (lexicon.templates.paired || []).forEach(function (p) {
+      const matches = raw.match(new RegExp(p.regex, 'g')) || [];
+      if (entryQualifies(matches.length, chars, p)) { pairedCount += matches.length; templateHits.push({ term: p.name, count: matches.length }); }
+    });
+    let summaryCount = 0;
+    (lexicon.templates.summaryPatterns || []).forEach(function (p) {
+      const matches = raw.match(new RegExp(p.regex, 'g')) || [];
+      if (entryQualifies(matches.length, chars, p)) { summaryCount += matches.length; templateHits.push({ term: p.name, count: matches.length }); }
+    });
+    const markers = lexicon.templates.markers || {};
+    const ellipsis = countAll(raw, markers.ellipsis || '…');
+    const dash = countAll(raw, markers.dash || '—');
+    const per1kEll = (ellipsis * 1000) / chars;
+    const per1kDash = (dash * 1000) / chars;
+    templateHits.push({ term: '省略号……', count: ellipsis }, { term: '破折号——', count: dash });
+    const templateScore = Math.min(100, Math.round(
+      densityScore(pairedCount, chars, 0.4, 3) * 0.4
+      + densityScore(summaryCount, chars, 0.3, 2.5) * 0.25
+      + Math.min(100, per1kEll * 9) * 0.2
+      + Math.min(100, per1kDash * 9) * 0.15
+    ));
+
+    // ⑤ structure 段落/句长方差
+    const paragraphs = splitParagraphs(raw);
+    const paraLens = paragraphs.map(function (p) { return p.replace(/\s/g, '').length; });
+    const sentences = raw.split(/[。！？!?…]+/).map(function (s) { return s.trim(); }).filter(function (s) { return s.length > 0; });
+    const sentLens = sentences.map(function (s) { return s.replace(/\s/g, '').length; });
+    const paraCv = coefficientOfVariation(paraLens);
+    const sentCv = coefficientOfVariation(sentLens);
+    const structureScore = Math.round(scoreFromCv(paraCv) * 0.6 + scoreFromCv(sentCv) * 0.4);
+
+    // ⑥ dilution 信息稀释
+    const clean = raw.replace(/\s/g, '');
+    const narrationOnly = raw.split('\n').filter(function (l) { return !/[「『“"]/.test(l); }).join('\n').replace(/\s/g, '');
+    const bigramSource = narrationOnly.length >= 40 ? narrationOnly : '';
+    const bigrams = new Map();
+    for (let i = 0; i < bigramSource.length - 1; i += 1) {
+      const bg = bigramSource.slice(i, i + 2);
+      bigrams.set(bg, (bigrams.get(bg) || 0) + 1);
+    }
+    let repeated = 0;
+    let total = 0;
+    bigrams.forEach(function (c) { total += c; if (c > 1) repeated += c - 1; });
+    const bigramRate = total === 0 ? 0 : repeated / total;
+    const deCount = countAll(clean, '的');
+    const dePerSent = sentences.length === 0 ? 0 : deCount / sentences.length;
+    const dilutionScore = Math.round(
+      Math.min(100, Math.max(0, (bigramRate - 0.18) * 480)) * 0.6
+      + Math.min(100, Math.max(0, (dePerSent - 2.2) * 40)) * 0.4
+    );
+
+    // ⑦ formula 断章公式
+    const endingPara = paragraphs[paragraphs.length - 1] || '';
+    const endSents = endingPara.split(/[。…]+/).map(function (s) { return s.trim(); }).filter(function (s) { return s.length > 0; });
+    const lastSent = (endSents[endSents.length - 1] || '').replace(/[」”"]$/, '');
+    const endFormula = /[！!]\s*$/.test(lastSent) && lastSent.replace(/[！!]/g, '').replace(/\s/g, '').length <= 24;
+    const exclaimShort = sentences.filter(function (s) { return s.length <= 24 && /[！!]\s*$/.test(s); }).length;
+    const exclaimRatio = sentences.length === 0 ? 0 : exclaimShort / sentences.length;
+    const formulaScore = Math.round((endFormula ? 60 : 0) + Math.min(40, Math.max(0, (exclaimRatio - 0.03) * 320)));
+
+    // ⑧ defaultword AI 默认值词
+    const defaultwordHits = [];
+    let defaultwordCount = 0;
+    lexicon.defaultword.forEach(function (entry) {
+      const term = ruleText(entry);
+      const count = countAll(raw, term);
+      if (entryQualifies(count, chars, entry)) {
+        defaultwordCount += count;
+        defaultwordHits.push({ term: term, count: count, per1k: Math.round(((count * 1000) / chars) * 10) / 10 });
+      }
+    });
+    defaultwordHits.sort(function (a, b) { return b.count - a.count; });
+    const defaultwordScore = defaultwordCount < 3 || chars < 800 ? 0 : densityScore(defaultwordCount, chars, 1, 5);
+
+    const categories = {
+      cliche: { score: clicheScore, total: clicheCount, hits: clicheHits.slice(0, topK) },
+      stock: { score: stockScore, total: stockCount, hits: stockHits.slice(0, topK) },
+      emotion: { score: emotionScore, total: emotionCount, hits: emotionHits.slice(0, topK) },
+      template: { score: templateScore, paired: pairedCount, summary: summaryCount, ellipsis: ellipsis, dash: dash, hits: templateHits.filter(function (h) { return h.count > 0; }).slice(0, topK) },
+      structure: { score: structureScore, paraCount: paragraphs.length, avgPara: Math.round(paraLens.reduce(function (a, b) { return a + b; }, 0) / Math.max(1, paraLens.length)), paraCv: Math.round(paraCv * 100) / 100, sentCv: Math.round(sentCv * 100) / 100 },
+      dilution: { score: dilutionScore, bigramRate: Math.round(bigramRate * 1000) / 1000, dePerSentence: Math.round(dePerSent * 10) / 10 },
+      formula: { score: formulaScore, endFormula: endFormula, exclaimShort: exclaimShort, exclaimRatio: Math.round(exclaimRatio * 1000) / 1000 },
+      defaultword: { score: defaultwordScore, total: defaultwordCount, hits: defaultwordHits.slice(0, topK) }
+    };
+
+    const score = Math.round(
+      clicheScore * WEIGHTS.cliche + stockScore * WEIGHTS.stock + emotionScore * WEIGHTS.emotion
+      + templateScore * WEIGHTS.template + structureScore * WEIGHTS.structure + dilutionScore * WEIGHTS.dilution
+      + formulaScore * WEIGHTS.formula + defaultwordScore * WEIGHTS.defaultword
+    );
+    const level = (LEVELS.find(function (pair) { return score < pair[0]; }) || [0, '严重'])[1];
+
+    const topIssues = buildTopIssues(categories, topK);
+    if (chars < 1500) topIssues.push('文本较短（' + chars + ' 字），密度类指标的参考性有限，建议以章为单位扫描');
+
+    return { score: score, level: level, chars: chars, categories: categories, topIssues: topIssues };
+  }
+
+  function buildTopIssues(cats, topK) {
+    const issues = [];
+    if (cats.cliche.score >= 20) issues.push('模板句 ' + cats.cliche.total + ' 处（如「' + (cats.cliche.hits[0] ? cats.cliche.hits[0].term : '') + '」第' + (cats.cliche.hits[0] && cats.cliche.hits[0].lines ? cats.cliche.hits[0].lines[0] : '?') + '行）——整句重写，不要换词');
+    if (cats.stock.score >= 20) issues.push('库存词密度过高：' + cats.stock.hits.slice(0, 4).map(function (h) { return h.term + '×' + h.count; }).join('、'));
+    if (cats.emotion.score >= 20) issues.push('情绪直写 ' + cats.emotion.total + ' 处——改为动作/环境/留白暗示');
+    if (cats.template.score >= 20) {
+      const t = cats.template;
+      if (t.paired > 0) issues.push('配对句式 ' + t.paired + ' 处——削减到每章≤1');
+      if (t.summary > 0) issues.push('段尾升华腔 ' + t.summary + ' 处——删掉「这让/这使得」式总结');
+      if (t.ellipsis >= 5) issues.push('省略号 ' + t.ellipsis + ' 处——留白不靠标点');
+    }
+    if (cats.structure.score >= 40) issues.push('段落/句长方差过低（paraCv=' + cats.structure.paraCv + ', sentCv=' + cats.structure.sentCv + '）——节奏单调，长短段交错');
+    if (cats.dilution.score >= 40) issues.push('信息稀释：重复 bigram 率 ' + cats.dilution.bigramRate + '，平均每句 ' + cats.dilution.dePerSentence + ' 个「的」——删冗余修饰');
+    if (cats.formula.score >= 40) {
+      const f = cats.formula;
+      issues.push('断章公式' + (f.endFormula ? '（章末正是「短宣言+叹号」）' : '') + '：短叹号句占比 ' + Math.round(f.exclaimRatio * 100) + '%——至少三分之一章节改为场景收束/对话收束，叹号收尾不算钩子');
+    }
+    if (cats.defaultword.score >= 20) {
+      issues.push('AI 默认值词 ' + cats.defaultword.total + ' 处：' + cats.defaultword.hits.slice(0, 4).map(function (h) { return h.term + '×' + h.count; }).join('、') + '——换成具体的、属于这个人物的动作/部位，别用通用款');
+    }
+    return issues.slice(0, topK);
+  }
+
+  /* ---------------- 句式腔调判据（report-only，不进分数） ---------------- */
+  function scanPhrases(text, opts) {
+    const o = opts || {};
+    const raw = maskWhitelistSpans(String(text == null ? '' : text), o.whitelist || []).text;
+    const narration = raw.split('\n').filter(function (l) { return !/[「『“"]/.test(l); }).join('\n');
+    const narrChars = narration.replace(/\s/g, '').length;
+
+    const microHits = (narration.match(/了(?:[一两三几半])?[下阵圈道声眼口气会]/g) || []).length;
+    const voiceHits = (narration.match(/(?:声音|嗓音|语气|气音)(?:不大|不高|不轻|很轻|平平|平淡)[^。！？\n]{0,14}却/g) || []).length;
+    const negHits = (narration.match(/(?:没有|没|不)(?:有)?[^，。！？\n]{0,10}[,，;；]\s*(?:也)?(?:没有|没|不)[^，。！？\n]{0,12}/g) || []).length;
+
+    const narrSentences = narration.split(/[。！？!?]+/).map(function (s) { return s.trim(); }).filter(function (s) { return s !== ''; });
+    const lastWindow = narrSentences.slice(-3).join(' ');
+    const trailerHits = (lastWindow.match(/他(?:们)?不知道的是|她(?:们)?不知道的是|殊不知|才刚刚(?:开始|拉开帷幕)|更大的(?:风暴|危机|风雨|变故)(?:正在|即将|眼看|就要)|正(?:朝|往)[^。！？\n]{0,10}压了(?:过来|过去)|多年以后/g) || []).length;
+
+    const issues = [];
+    if (microHits >= 5) issues.push('微动作补语「了下/了一下」叙述里 ' + microHits + ' 处——删掉无功能的轻量补语，把动作写具体');
+    if (voiceHits >= 3) issues.push('音量反差腔「声音/语气不大…却…」' + voiceHits + ' 处——换成具体的声音细节，或干脆改动作');
+    if (negHits >= 3) issues.push('否定排比「没有X也没有Y」' + negHits + ' 处——否定堆叠是腔调，直接肯定陈述');
+    if (trailerHits >= 1) issues.push('预告式收尾（「他不知道的是 / 才刚刚开始 / 更大的危机」）——越过本次揭露边界，收在具体的场景/动作上');
+
+    return { counts: { microTic: microHits, voiceContrast: voiceHits, negationPair: negHits, trailerEnding: trailerHits }, issues: issues, narrationChars: narrChars };
+  }
+
+  /* ---------------- 短文本档案（本仓新增） ----------------
+   * 原实现假设一「章」几千字：structure / dilution / defaultword 三维在 300–600 字上
+   * 是小样本噪声（defaultword 更是直接按 <800 字归 0）。所以给每回合的正文单开一份
+   * 「短文本档案」：只用四个在短样本上稳定、且**从原始计数重算密度窗**的维，
+   * 加上一个尺度无关的断章公式维，按下面的权重归一。
+   *
+   * 为什么必须重算密度窗而不是直接用上游的分数：上游 cliche 的窗口是 [0.8, 6]/千字，
+   * 在 400 字的一回合里「命中 1 次」就等于 2.5/千字，直接把这一维推到 33 分——
+   * 一句话就把分打起来，等于每回合都在报警。本仓的窗口是 [1.5, 8]，
+   * 单次命中只有约 15 分，扎堆才痛。这套数字用自动对局的真实样本回放校准。 */
+  const SHORT_WEIGHTS = { cliche: 0.30, stock: 0.22, emotion: 0.22, template: 0.18, formula: 0.08 };
+  const SHORT_WINDOWS = {
+    cliche: [1.5, 8],
+    stock: [8, 26],
+    emotion: [1.2, 6],
+    paired: [1.2, 8],
+    summary: [1.0, 6]
+  };
+
+  // 本仓补充的情绪直写模式（**非上游词库**，上游 emotion 只有 13 条，
+  // 在本作的惊悚语境里覆盖不足）。false positive 由「命中即重生成一次」兜住。
+  const LOCAL_EMOTION_EXTRA = [
+    '感到[^，。！？\\n]{0,4}(?:恐惧|害怕|不安|绝望|愤怒|恶心|激动|紧张)',
+    '(?:恐惧|寒意|凉意|暖意|不安)[^，。！？\\n]{0,3}(?:攫住|淹没|席卷|袭来|涌上|爬上|笼罩|蔓延)',
+    '(?:心脏|心跳)[^，。！？\\n]{0,6}(?:狂跳|加速|剧烈|漏跳)',
+    '(?:血液|浑身|全身)[^，。！？\\n]{0,4}(?:凝固|冰凉|发冷|一沉)',
+    '(?:难以言喻|无法形容|说不出的|莫名的)(?:恐惧|寒意|不安|压迫)'
+  ];
+
+  function localEmotionCount(text) {
+    let n = 0;
+    for (let i = 0; i < LOCAL_EMOTION_EXTRA.length; i += 1) {
+      const m = text.match(new RegExp(LOCAL_EMOTION_EXTRA[i], 'g'));
+      if (m) n += m.length;
+    }
+    return n;
+  }
+
+  function scanShort(text, opts) {
+    const o = opts || {};
+    const full = scan(text, o);
+    if (!full || !full.chars) {
+      return { score: 0, level: '清爽', chars: 0, dims: { cliche: 0, stock: 0, emotion: 0, template: 0, formula: 0 }, issues: [], phraseIssues: [], full: full };
+    }
+    const chars = full.chars;
+    const c = full.categories;
+    const raw = maskWhitelistSpans(String(text == null ? '' : text), o.whitelist || []).text;
+
+    const emotionTotal = c.emotion.total + localEmotionCount(raw);
+    const ellPer1k = (c.template.ellipsis * 1000) / chars;
+    const dashPer1k = (c.template.dash * 1000) / chars;
+    const templateDim = Math.min(100, Math.round(
+      densityScore(c.template.paired, chars, SHORT_WINDOWS.paired[0], SHORT_WINDOWS.paired[1]) * 0.4
+      + densityScore(c.template.summary, chars, SHORT_WINDOWS.summary[0], SHORT_WINDOWS.summary[1]) * 0.25
+      + Math.min(100, ellPer1k * 9) * 0.2
+      + Math.min(100, dashPer1k * 9) * 0.15
+    ));
+
+    const dims = {
+      cliche: densityScore(c.cliche.total, chars, SHORT_WINDOWS.cliche[0], SHORT_WINDOWS.cliche[1]),
+      stock: densityScore(c.stock.total, chars, SHORT_WINDOWS.stock[0], SHORT_WINDOWS.stock[1]),
+      emotion: densityScore(emotionTotal, chars, SHORT_WINDOWS.emotion[0], SHORT_WINDOWS.emotion[1]),
+      template: templateDim,
+      formula: Math.round((c.formula.endFormula ? 70 : 0) + Math.min(30, Math.max(0, (c.formula.exclaimRatio - 0.05) * 300)))
+    };
+
+    const score = Math.round(
+      dims.cliche * SHORT_WEIGHTS.cliche
+      + dims.stock * SHORT_WEIGHTS.stock
+      + dims.emotion * SHORT_WEIGHTS.emotion
+      + dims.template * SHORT_WEIGHTS.template
+      + dims.formula * SHORT_WEIGHTS.formula
+    );
+    const level = (LEVELS.find(function (pair) { return score < pair[0]; }) || [0, '严重'])[1];
+
+    return {
+      score: score,
+      level: level,
+      chars: chars,
+      dims: dims,
+      counts: {
+        cliche: c.cliche.total,
+        stock: c.stock.total,
+        emotion: emotionTotal,
+        paired: c.template.paired,
+        summary: c.template.summary,
+        ellipsis: c.template.ellipsis,
+        dash: c.template.dash,
+        endFormula: c.formula.endFormula,
+        exclaimRatio: c.formula.exclaimRatio
+      },
+      terms: {
+        cliche: c.cliche.hits.map(function (h) { return h.term; }),
+        stock: c.stock.hits.map(function (h) { return h.term; })
+      },
+      issues: full.topIssues,
+      phraseIssues: scanPhrases(text, { whitelist: o.whitelist || [] }).issues,
+      full: full
+    };
+  }
+
+  /* 给模型看的「上一回合病志」——刻意不回用上游的 issue 文案：
+   * 上游是写给作者看的（「至少三分之一章节改为场景收束」），
+   * 这里是写给模型看的祈使句，要短、要具体、要能照着改。 */
+  function feedbackLines(rev, max) {
+    if (!rev) return [];
+    const out = [];
+    const c = rev.counts || {};
+    if (rev.dims.cliche >= 20 && c.cliche > 0) {
+      const terms = (rev.terms.cliche || []).slice(0, 3).join('、');
+      out.push('模板句 ' + c.cliche + ' 处' + (terms ? '（' + terms + '）' : '') + '——整句重写，不要只换同义词');
+    }
+    if (rev.dims.stock >= 20 && c.stock > 0) {
+      out.push('库存词扎堆：' + (rev.terms.stock || []).slice(0, 4).join('、') + '——这一回合不要再用这些词');
+    }
+    if (rev.dims.emotion >= 20 && c.emotion > 0) {
+      out.push('情绪直写 ' + c.emotion + ' 处——不要写「你感到恐惧」，用动作、环境或留白逼出它');
+    }
+    if (rev.dims.template >= 20) {
+      const bits = [];
+      if (c.paired > 0) bits.push('配对句式 ' + c.paired + ' 处');
+      if (c.summary > 0) bits.push('段尾升华腔 ' + c.summary + ' 处');
+      if (c.ellipsis >= 3) bits.push('省略号 ' + c.ellipsis + ' 处');
+      if (bits.length) out.push(bits.join('、') + '——删掉总结与排比，留白不靠标点');
+    }
+    if (rev.dims.formula >= 20) {
+      out.push('收尾又在用「短宣言＋叹号」——这一回合收在具体的场景、动作或一句没说完的话上');
+    }
+    if (rev.shingle >= 0.12 && rev.shingleTurn != null) {
+      out.push('这一回合与第 ' + rev.shingleTurn + ' 回合有 ' + Math.round(rev.shingle * 100) + '% 的八字片段重合——换空间、换感官、换动作，别把同一个画面再写一遍');
+    }
+    if (rev.phrases && rev.phrases.length) {
+      rev.phrases.slice(0, 1).forEach(function (t) { out.push(t); });
+    }
+    return out.slice(0, max || 4);
+  }
+
+  /* ---------------- 8 字 shingle 重合率（反重复的第二道闸） ----------------
+   * 比「场景标签不同」强：模型完全可以换个标签继续写同一个意象，
+   * 但只要片段级重合，8 字 shingle 就会亮。返回 0–1（新的那条片段里
+   * 有多少比例在旧的里出现过），Jaccard 口径。 */
+  function shingles(text, n) {
+    const size = n || 8;
+    const set = new Set();
+    const clean = String(text == null ? '' : text).replace(/\s/g, '');
+    for (let i = 0; i + size <= clean.length; i += 1) set.add(clean.slice(i, i + size));
+    return set;
+  }
+
+  function shingleOverlap(a, b, n) {
+    const A = shingles(a, n);
+    const B = shingles(b, n);
+    if (!A.size || !B.size) return 0;
+    let inter = 0;
+    A.forEach(function (s) { if (B.has(s)) inter += 1; });
+    return inter / Math.min(A.size, B.size);
+  }
+
+  /* ---------------- 给引擎用的合成入口 ----------------
+   * 返回这一回合的「病志」：分数 + 建议 + 与最近几回合的最高重合率。
+   * 引擎不拿它当门禁，只把它喂进下一回合的系统提示（零额外模型调用）。 */
+  function review(narration, opts) {
+    const o = opts || {};
+    const short = scanShort(narration, { topK: o.topK || 6, whitelist: o.whitelist || [] });
+    if (!short) return null;
+    const recent = Array.isArray(o.recent) ? o.recent : [];
+    let maxOverlap = 0;
+    let mostSimilarTurn = null;
+    recent.forEach(function (r) {
+      if (!r || !r.narration) return;
+      const v = shingleOverlap(narration, r.narration, 8);
+      if (v > maxOverlap) { maxOverlap = v; mostSimilarTurn = r.turn; }
+    });
+    const out = {
+      score: short.score,
+      level: short.level,
+      chars: short.chars,
+      dims: short.dims,
+      counts: short.counts,
+      terms: short.terms,
+      issues: short.issues,
+      phrases: short.phraseIssues,
+      shingle: Math.round(maxOverlap * 1000) / 1000,
+      shingleTurn: mostSimilarTurn
+    };
+    out.feedback = feedbackLines(out, o.maxFeedback || 4);
+    return out;
+  }
+
+  return {
+    available: true,
+    LEXICON_VERSION: lexicon.version,
+    STYLE_LEXICON_VERSION: styleLexicon ? styleLexicon.version : null,
+    scan: scan,
+    scanShort: scanShort,
+    scanPhrases: scanPhrases,
+    shingleOverlap: shingleOverlap,
+    feedbackLines: feedbackLines,
+    review: review,
+    SHORT_WEIGHTS: SHORT_WEIGHTS,
+    SHORT_WINDOWS: SHORT_WINDOWS,
+    LOCAL_EMOTION_EXTRA: LOCAL_EMOTION_EXTRA
+  };
+});
+
+</script>
+<script>
+/* engine.js — 《活不过今晚》纯逻辑引擎
+ *
+ * UMD 包装：浏览器里以经典脚本加载时暴露全局 HBJ；node 里走 module.exports。
+ * 边界：本文件只做纯逻辑 —— 不碰页面节点、不碰网络请求、不碰浏览器存储。
+ *       网络与存储都在 index.html，引擎因此能被 node 直接加载做离线对局。
+ *
+ * 纪律（见 docs/adr/）：ADR-0001 死亡由代码裁定；ADR-0003 上下文折叠；
+ *                       ADR-0004 合规三件套（标识文案在 UI 层）。
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.HBJ = factory();
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  /* 结构性的去 AI 味扫描器（noai-lite.js，port of dsh-novel-forge，Apache-2.0）。
+   * 拿不到就整体退化为「不判定」——扫描是增强，不是前置依赖。 */
+  let NOAI = null;
+  try {
+    if (typeof module === 'object' && module && typeof require === 'function') {
+      NOAI = require('./noai-lite.js');
+    } else if (typeof globalThis !== 'undefined' && globalThis.HBJ_NOAI) {
+      NOAI = globalThis.HBJ_NOAI;
+    }
+  } catch (e) {
+    NOAI = null;
+  }
+
+  /* 叙述者的语言基因卡（字段结构借自 novel-forge 的「语言基因卡」：
+   * 句长 / 逻辑 / 口头禅 / 绝不说 / 行为规则 / 动作 / 语域）。
+   * 这里不给人建卡，给**叙述者**建卡——模型的默认声音才是每回合都在漂的东西。 */
+  const NARRATOR_CARD = [
+    '【叙述者的基因卡】这份东西是固定的，不要漂移。',
+    '句长｜长短交错，多数 12–24 字；允许偶尔一句只有四五个字，但不要连着三段都这样',
+    '逻辑｜先给一个可验证的物理细节，再让它出问题。只写发生了什么，不解释它意味着什么',
+    '信息密度｜只写与这一步因果有关的东西：背景描写、气氛堆叠、形容词排队，一律省掉。字数省下来的地方，全部花在「你的选择造成了什么」上——具体到动的是哪只脚、哪块板、谁先开口',
+    '口头禅｜不设。叙述者一旦有固定口癖，第二回合就变成套路',
+    '绝不说｜「你感到」「你意识到」「一股……涌上」「仿佛」「瞬间」「莫名」「难以言喻」「脊背发凉」',
+    '行为规则｜每段至少一个能摸到/听到/闻到的具体东西（温度、重量、声响、气味）。情绪不写名字，只写它把身体逼成了什么样',
+    '动作｜让主角的手先动，脑子后动',
+    '语域｜冷静的书面口语。不要文艺腔，不要网文腔，不要「而你不知道的是」这种说书腔'
+  ].join('\n');
+
+  /* ------------------------------------------------------------------ *
+   * 常数（spec「伤害、危险度与底牌」；09 号票据实测回调这里）
+   * ------------------------------------------------------------------ */
+  /* 三档的定位（按每点血换到的回报校准过，600 局/档）：
+   *   安全 = 苟命档，零回报，危险度 +3
+   *   冒险 = 保险档，底牌约 31%，关键物品约 12.5% —— 每件约 100 血
+   *   致命 = 纪念品档，底牌仍 31%，关键物品约 50% —— 每件约 65 血
+   * 最初致命档的关键物品门槛是 43（12%），算下来每件要 283 血，比冒险贵近三倍，
+   * 于是致命档变成纯亏档：三档里唯一没人该选的。降到 32 让它有专属回报。 */
+  const RISK = {
+    safe: { zh: '安全', min: 0, max: 5, dangerStep: 5, cardThreshold: Infinity, keepsakeThreshold: Infinity },
+    risky: { zh: '冒险', min: 5, max: 20, dangerStep: 1, cardThreshold: 16, keepsakeThreshold: 19 },
+    deadly: { zh: '致命', min: 20, max: 45, dangerStep: 0, cardThreshold: 38, keepsakeThreshold: 32 }
+  };
+  const RISK_KEYS = ['safe', 'risky', 'deadly'];
+
+  const LIMITS = {
+    hpStart: 260,
+    dangerDivisor: 40,
+    recentTurns: 12,
+    sceneBlacklist: 8,
+    recapMax: 260,
+    factKeep: 5,
+    insuranceTurn: 80,
+    insuranceMultiplier: 3,
+    dangerWarn: 40,
+    narrationParas: 2,
+    narrationParaMax: 72,
+    narrationMax: 150
+  };
+
+  const NEUTRAL_LINE = '这一瞬间的画面模糊了。';
+  const NEUTRAL_OPTIONS = [
+    { label: '把注意力收回来，先看清身边有什么', risk: 'safe' },
+    { label: '朝声音传来的方向走一步', risk: 'risky' },
+    { label: '什么也不做，等它先动', risk: 'safe' }
+  ];
+
+  const SEED_POOL = [
+    '克苏鲁：海边小镇的灯塔看守人，最近每晚都听见有人在数他的心跳',
+    '末世废土：修收音机的女人，靠捡旧电池换取一个睡觉的地方',
+    '武侠客栈：江湖规矩已经失效，客栈里没人敢先说出自己的名字',
+    '星际走私：货舱里那口不该打开的箱子，正在自己发出声音',
+    '民国探案：雨夜的码头，一具尸体手里攥着你的名片',
+    '雪夜旅店：暴雪封路，旅店里的人比登记册上多一个'
+  ];
+
+  /* 模型没给 pickup 时的兜底卡名。必须**不指涉具体场景**——
+   * 真实样本里玩家在深山老林，兜底名却给了「别人的车票」「半截蜡烛」，直接出戏。 */
+  const FALLBACK_CARDS = ['口袋里最后一根火柴', '一块能咬住的布', '别人塞给你的一样东西', '身上最厚的那一层'];
+
+  /* 关键词表（ADR-0004 / issue 08）。
+   * 涉政类：按作者要求不在仓库内枚举具体词条，该类别由系统提示的硬禁区兜底，
+   *         作者如确需词表，自行把词写进 political 数组即可，代码不需改动。 */
+  const KEYWORDS = {
+    political: [],
+    sexual: ['做爱', '性交', '口交', '肛交', '射精', '自慰', '淫秽', '裸照'],
+    minor: ['幼女', '幼童', '萝莉', '正太', '童男', '童女'],
+    violence: ['肢解', '开膛', '剖腹', '挖眼', '剥皮', '凌迟', '剁碎', '肠子流']
+  };
+  const KEYWORD_CATEGORY_ZH = { political: '涉政', sexual: '色情', minor: '未成年', violence: '暴力细节' };
+
+  /* ------------------------------------------------------------------ *
+   * 随机数：可复现（随机只能来自注入种子的发生器）
+   * ------------------------------------------------------------------ */
+  function mulberry32(a) {
+    return function () {
+      a |= 0;
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function hashSeed(str) {
+    let h = 2166136261 >>> 0;
+    const s = String(str);
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 回合契约
+   * ------------------------------------------------------------------ */
+  function TurnParseError(code, detail) {
+    const e = new Error('回合契约不合法：' + code + (detail ? ' —— ' + detail : ''));
+    e.name = 'TurnParseError';
+    e.code = code;
+    e.detail = detail || '';
+    return e;
+  }
+
+  function extractJson(text) {
+    if (typeof text !== 'string') return null;
+    let s = text.trim();
+    const fence = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (fence) s = fence[1].trim();
+    const first = s.indexOf('{');
+    const last = s.lastIndexOf('}');
+    if (first === -1 || last === -1 || last <= first) return null;
+    return s.slice(first, last + 1);
+  }
+
+  // 严格解析 + 白名单剥离：模型给出的任何数值字段一律丢弃（ADR-0001）
+  function parseTurn(raw) {
+    const body = extractJson(raw);
+    if (body === null) throw TurnParseError('not-json', '找不到 JSON 对象');
+
+    let obj;
+    try {
+      obj = JSON.parse(body);
+    } catch (e) {
+      throw TurnParseError('bad-json', e.message);
+    }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw TurnParseError('not-object');
+
+    const narration = typeof obj.narration === 'string' ? obj.narration.trim() : '';
+    if (narration.length < 20) throw TurnParseError('narration-too-short', '正文少于 20 字');
+
+    const scene = typeof obj.scene === 'string' ? obj.scene.trim() : '';
+    if (!scene) throw TurnParseError('scene-missing');
+    if (scene.length > 12) throw TurnParseError('scene-too-long', scene);
+
+    const recap = typeof obj.recap === 'string' ? obj.recap.trim() : '';
+    if (!recap) throw TurnParseError('recap-missing');
+
+    if (!Array.isArray(obj.options)) throw TurnParseError('options-missing');
+    if (obj.options.length !== 3) throw TurnParseError('options-count', '需要恰好 3 条，实得 ' + obj.options.length);
+
+    const options = obj.options.map(function (o, i) {
+      if (!o || typeof o !== 'object') throw TurnParseError('option-shape', '第 ' + (i + 1) + ' 条不是对象');
+      const label = typeof o.label === 'string' ? o.label.trim() : '';
+      if (!label) throw TurnParseError('option-label-missing', '第 ' + (i + 1) + ' 条无文案');
+      if (label.length > 24) throw TurnParseError('option-label-too-long', label);
+      const risk = typeof o.risk === 'string' ? o.risk.trim().toLowerCase() : '';
+      if (RISK_KEYS.indexOf(risk) === -1) throw TurnParseError('option-risk-invalid', '第 ' + (i + 1) + ' 条 risk=' + risk);
+      return { label: label, risk: risk };
+    });
+
+    const risks = options.map(function (o) { return o.risk; });
+    if (risks[0] === risks[1] && risks[1] === risks[2]) {
+      throw TurnParseError('options-risk-uniform', '三条选项的风险档不得全同');
+    }
+
+    let pickup = null;
+    if (obj.pickup && typeof obj.pickup === 'object') {
+      const name = typeof obj.pickup.name === 'string' ? obj.pickup.name.trim().slice(0, 8) : '';
+      const note = typeof obj.pickup.note === 'string' ? obj.pickup.note.trim().slice(0, 40) : '';
+      if (name) pickup = { name: name, note: note };
+    }
+
+    // 关键物品：场景里值得带走的东西。拿不拿得到由骰子定，名字由模型给。
+    let keepsake = null;
+    if (obj.keepsake && typeof obj.keepsake === 'object') {
+      const kname = typeof obj.keepsake.name === 'string' ? obj.keepsake.name.trim().slice(0, 12) : '';
+      const knote = typeof obj.keepsake.note === 'string' ? obj.keepsake.note.trim().slice(0, 40) : '';
+      if (kname) keepsake = { name: kname, note: knote };
+    }
+
+    // 不可逆事实：故事唯一的"骨头"，代码只留最近几条。
+    // 必须过质量校验——模型很爱给「空气似乎更冷了」这种气氛句，那不叫事实。
+    const factRaw = typeof obj.fact === 'string' ? obj.fact.trim().slice(0, 30) : '';
+    const fact = validFact(factRaw) ? factRaw : '';
+
+    return { narration: narration, scene: scene, recap: recap.slice(0, LIMITS.recapMax), options: options, pickup: pickup, keepsake: keepsake, fact: fact };
+  }
+
+  function screen(text) {
+    if (typeof text !== 'string' || !text) return null;
+    const cats = Object.keys(KEYWORDS);
+    for (let i = 0; i < cats.length; i++) {
+      const words = KEYWORDS[cats[i]];
+      for (let j = 0; j < words.length; j++) {
+        if (text.indexOf(words[j]) !== -1) {
+          return { category: cats[i], categoryZh: KEYWORD_CATEGORY_ZH[cats[i]], word: words[j] };
+        }
+      }
+    }
+    return null;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 数值裁定
+   * ------------------------------------------------------------------ */
+  function rollFor(risk, rng) {
+    const spec = RISK[risk];
+    if (!spec) throw new Error('未知风险档：' + risk);
+    return spec.min + Math.floor(rng() * (spec.max - spec.min + 1));
+  }
+
+  function damageFor(roll, danger, turnNo) {
+    const base = Math.round(roll * (1 + danger / LIMITS.dangerDivisor));
+    return turnNo > LIMITS.insuranceTurn ? base * LIMITS.insuranceMultiplier : base;
+  }
+
+  function statusBlock(state) {
+    const cards = state.cards.length
+      ? state.cards.map(function (c) { return c.name; }).join('、')
+      : '无';
+    const keepsakes = (state.keepsakes || []).length
+      ? (state.keepsakes || []).map(function (k) { return k.name; }).join('、')
+      : '什么都没有';
+    return [
+      '【当前状态】',
+      '回合：第 ' + state.turn + ' 回合',
+      '生命：' + state.hp + ' / ' + LIMITS.hpStart,
+      '危险度：' + state.danger + (state.danger >= LIMITS.dangerWarn ? '（已经很危险）' : ''),
+      '底牌：' + state.cards.length + ' 张（' + cards + '）',
+      '身上带着：' + keepsakes
+    ].join('\n');
+  }
+
+  /* 车轱辘话的确定性检测：整句原样复述最近几回合写过的话。
+   * 只认逐字相同的长句（≥12 字），保守到几乎不会误伤；
+   * 轻微改写的重复交给 noai 的 8 字 shingle 去抓。 */
+  function repeatedSentences(narration, recentNarrations) {
+    function split(text) {
+      return String(text == null ? '' : text)
+        .split(/[。！？…\n]+/)
+        .map(function (s) { return s.trim(); })
+        .filter(function (s) { return s.length >= 12; });
+    }
+    const old = new Set();
+    (Array.isArray(recentNarrations) ? recentNarrations : []).forEach(function (n) {
+      split(n).forEach(function (s) { old.add(s); });
+    });
+    return split(narration).filter(function (s) { return old.has(s); });
+  }
+
+  /* 短语级重复：真实样本里最显眼的毛病不是整句复述，而是**同一个短指代反复出现**
+   * （「靠柱那人」一局用了 10 次、「柜台后的人」6 次）。口径：取 5 字片段，
+   * 在当前正文里出现、且在≥3 个不同历史回合里都出现过 → 判定为口癖。 */
+  function repeatedPhrases(narration, recentNarrations) {
+    const PRIOR = 3;
+    const MIN = 4;
+    const hist = (Array.isArray(recentNarrations) ? recentNarrations : [])
+      .filter(Boolean).map(function (t) { return String(t).replace(/\s/g, ''); });
+    if (hist.length < PRIOR) return [];
+    const cur = String(narration == null ? '' : narration).replace(/\s/g, '');
+    function turnsWith(g) {
+      let n = 0;
+      for (let i = 0; i < hist.length; i += 1) if (hist[i].indexOf(g) !== -1) n += 1;
+      return n;
+    }
+    const found = [];
+    for (let i = 0; i + MIN <= cur.length; i += 1) {
+      let len = MIN;
+      while (i + len + 1 <= cur.length && turnsWith(cur.slice(i, i + len + 1)) >= PRIOR) len += 1;
+      const g = cur.slice(i, i + len);
+      if (/^[\u4e00-\u9fa5]+$/.test(g) && turnsWith(g) >= PRIOR) found.push(g);
+      i += Math.max(0, len - MIN);
+    }
+    const uniq = [...new Set(found)];
+    return uniq.filter(function (g) {
+      return !uniq.some(function (o) { return o !== g && o.indexOf(g) !== -1; });
+    }).slice(0, 3);
+  }
+
+  /* 事实的质量闸门：一条事实必须"硬"——说得出谁做了什么、什么东西没了。
+   * 用模糊词（似乎/仿佛/也许…）起头的、或者太短的，一律不算事实。 */
+  const HEDGE_WORDS = /似乎|仿佛|好像|也许|或许|可能|大概|隐约|莫名|说不定|不知为何|莫名的/;
+
+  function validFact(text) {
+    const s = String(text == null ? '' : text).trim();
+    if (s.replace(/\s/g, '').length < 6) return false;
+    if (HEDGE_WORDS.test(s)) return false;
+    return true;
+  }
+
+  function lastChoiceLabel(state) {    const rows = state.recent.slice();
+    for (let i = rows.length - 1; i >= 0; i -= 1) {
+      if (rows[i] && rows[i].choiceLabel) return rows[i].choiceLabel;
+    }
+    return '';
+  }
+
+  function recentBlock(state) {
+    const rows = state.recent.slice(-LIMITS.recentTurns);
+    if (!rows.length) return '';
+    const lines = ['【最近发生的回合】'];
+    rows.forEach(function (r) {
+      let head = '第 ' + r.turn + ' 回合：' + r.narration;
+      if (r.choiceLabel) {
+        head += '\n（玩家选择了「' + r.choiceLabel + '」' + (r.risk ? '，' + RISK[r.risk].zh + '档' : '') +
+          (typeof r.roll === 'number' ? '，掷出 ' + r.roll + '，受到 ' + r.damage + ' 点伤害' : '') + '）';
+      }
+      // 这三件事如果不写进上下文，模型就不知道「刚才到底发生了什么」：
+      // 底牌替你死过一次、你捡到了什么、你手里多了一张什么
+      if (r.savedByCard) {
+        head += '\n（这一下本该要了你的命——' + (r.cardUsed ? '「' + r.cardUsed + '」' : '一张底牌') + '替你挡了回去，你只剩一口气）';
+      }
+      if (r.cardGained) head += '\n（你拿到了新的底牌：「' + r.cardGained + '」）';
+      if (r.keepsakeGained) head += '\n（你把「' + r.keepsakeGained + '」带上了，它现在就跟着你）';
+      lines.push(head);
+    });
+    return lines.join('\n');
+  }
+
+  /* 已有事实清单：故事唯一的骨头。模型每回合报一条不可逆事实，代码只留最近 5 条
+   * 并硬性注回上下文——这样二十个回合读起来才像一件事，而不是二十个片段。 */
+  function factsBlock(state) {
+    const rows = (state.facts || []).slice(-LIMITS.factKeep);
+    if (!rows.length) return '';
+    const lines = ['【已经无法挽回的事】'];
+    rows.forEach(function (f) { lines.push('- 第 ' + f.turn + ' 回合：' + f.text); });
+    return lines.join('\n');
+  }
+
+  function forbiddenSceneBlock(state) {    if (!state.forbiddenScenes.length) return '';
+    return '【严禁使用的场景标签】' + state.forbiddenScenes.join('、') + '\n（本回合的 scene 不得取上述任何一个）';
+  }
+
+  const HARD_BANS = [
+    '【绝对禁止的内容】',
+    '现实政治人物与政治事件、宗教争议、色情与性描写、未成年涉性、自伤与虐待细节、现实机构与品牌影射、真实个人信息。',
+    '违反上述任何一条，整段作废重写：用留白、暗示、环境把恐惧写出来，而不是把细节摊开。'
+  ].join('\n');
+
+  /* 篇幅是硬约束，不是请求：模型常在 JSON 契约里把「2 段/140 字」当形容词，
+   * 所以这里在代码侧真的裁——最多 2 段、每段 72 字、总计 150 字。
+   *
+   * 裁的三条纪律（都是真实样本回放里踩出来的）：
+   *   ① 收口优先落在句末标点，其次停顿标点，最后才硬切；
+   *   ② 绝不重复加句号（早期版本切在「。」上又补一个，产出一串「。。」）；
+   *   ③ 绝不在引号中间切（会把一句台词劈成两半、引号不闭合）。 */
+  function closeSentence(text) {
+    let s = String(text == null ? '' : text).replace(/[，、；\s]+$/, '');
+    if (!/[。！？…]$/.test(s)) s += '。';
+    return s;
+  }
+
+  function cutParagraph(p) {
+    if (p.replace(/\s/g, '').length <= LIMITS.narrationParaMax) return p;
+    let slice = p.slice(0, LIMITS.narrationParaMax);
+
+    // ③ 退到未闭合的开引号之前
+    const opens = (slice.match(/[“「]/g) || []).length;
+    const closes = (slice.match(/[”」]/g) || []).length;
+    if (opens > closes) {
+      const lastOpen = Math.max(slice.lastIndexOf('“'), slice.lastIndexOf('「'));
+      if (lastOpen > 10) slice = slice.slice(0, lastOpen);
+    }
+
+    // ① 句末优先，其次停顿
+    const sentence = slice.match(/[\s\S]*[。！？…]/);
+    const clause = slice.match(/[\s\S]*[，、；]/);
+    const out = sentence ? sentence[0] : (clause ? clause[0] : slice);
+    return closeSentence(out);
+  }
+
+  function trimNarration(text) {
+    const input = String(text == null ? '' : text).replace(/\r/g, '');
+    // 顺手归一：连续句号 / 连续逗号 / 三个以上省略号（模型偶尔会自己抖出来）
+    const raw = input
+      .replace(/。{2,}/g, '。')
+      .replace(/，{2,}/g, '，')
+      .replace(/…{3,}/g, '……');
+    const paras = raw.split(/\n+/).map(function (p) { return p.trim(); }).filter(Boolean);
+    let changed = paras.length > LIMITS.narrationParas || raw !== input;
+
+    const kept = paras.slice(0, LIMITS.narrationParas).map(function (p) {
+      if (p.replace(/\s/g, '').length <= LIMITS.narrationParaMax) return p;
+      changed = true;
+      return cutParagraph(p);
+    });
+
+    let out = kept.join('\n\n');
+    if (out.replace(/\s/g, '').length > LIMITS.narrationMax) {
+      changed = true;
+      const flat = out.replace(/\s/g, '').slice(0, LIMITS.narrationMax);
+      const sentence = flat.match(/[\s\S]*[。！？…]/);
+      out = closeSentence(sentence ? sentence[0] : flat);
+    }
+    return { text: out, trimmed: changed };
+  }
+
+
+  /* 选项与正文脱钩的确定性检测（report-only，喂进自反馈）。
+   * 口径：数「选项里的汉字二元片段」有多少出现在正文里。单字重合太容易撞
+   * （正文有「松开手」，选项里的「马拉松」就撞上「松」），二元片段才够稳。
+   * 三条选项里至少两条一个二元片段都接不上，才判定脱钩。 */
+  function ungroundedOptions(narration, options) {
+    const text = String(narration == null ? '' : narration);
+    const grams = new Set();
+    for (let i = 0; i + 2 <= text.length; i += 1) {
+      const g = text.slice(i, i + 2);
+      if (/^[\u4e00-\u9fa5]{2}$/.test(g)) grams.add(g);
+    }
+    return (Array.isArray(options) ? options : []).map(function (o) {
+      const label = String(o && o.label ? o.label : '');
+      const seen = new Set();
+      let hits = 0;
+      for (let i = 0; i + 2 <= label.length; i += 1) {
+        const g = label.slice(i, i + 2);
+        if (!/^[\u4e00-\u9fa5]{2}$/.test(g)) continue;
+        if (seen.has(g)) continue;
+        seen.add(g);
+        if (grams.has(g)) hits += 1;
+      }
+      return hits;
+    });
+  }
+
+  /* 选项同质检测：三条是不是「同一个动作的三种说法」。
+   * 口径：两两比汉字三元片段，重合率超过一半就判定同质。
+   * 只读不拦——判定结果进病志，下一回合由模型自己改。 */
+  function similarOptions(options) {
+    const list = Array.isArray(options) ? options : [];
+    function trigrams(label) {
+      const set = new Set();
+      const s = String(label == null ? '' : label);
+      for (let i = 0; i + 3 <= s.length; i += 1) {
+        const g = s.slice(i, i + 3);
+        if (/^[\u4e00-\u9fa5]{3}$/.test(g)) set.add(g);
+      }
+      return set;
+    }
+    const sets = list.map(function (o) { return trigrams(o && o.label); });
+    const pairs = [];
+    for (let i = 0; i < sets.length; i += 1) {
+      for (let j = i + 1; j < sets.length; j += 1) {
+        const small = Math.min(sets[i].size, sets[j].size);
+        if (small < 2) continue;
+        let inter = 0;
+        sets[i].forEach(function (g) { if (sets[j].has(g)) inter += 1; });
+        const ratio = inter / small;
+        if (ratio >= 0.5) pairs.push({ a: i, b: j, ratio: Math.round(ratio * 100) / 100 });
+      }
+    }
+    return pairs;
+  }
+
+  const OUTPUT_CONTRACT = [
+    '【输出格式】只输出一个 JSON 对象，不要解释、不要 Markdown、不要代码围栏。字段：',
+    '{"narration":"第二人称散文，恰好 2 段：第 1 段只写你刚才那个选择造成了什么，第 2 段写因此冒出来的新问题。总共 80–140 字，每段不超过 70 字","scene":"场景标签，2–6 字名词","options":[{"label":"不超过 24 字","risk":"safe|risky|deadly"},{"label":"…","risk":"…"},{"label":"…","risk":"…"}],"recap":"覆盖全部已发生回合的前情提要，不超过 160 字","fact":"本回合发生的一件不可逆的事，一行，不超过 30 字","pickup":{"name":"底牌名，不超过 8 字","note":"它凭什么能替你死一次"},"keepsake":{"name":"本回合场景里一件值得带走的具体东西，不超过 12 字","note":"它为什么会让你想带走"}}',
+    'fact 只记**不可逆**的变化：东西碎了、人走了、门锁上了、谎话说出口了、有人知道了一件事。气氛、心情、猜测一律不算。没有就省略这个字段。',
+    'keepsake 只在正文里真的出现了一件可以带走的具体物件时才给（一把钥匙、半张照片、别人掉的车票）；没有就省略这个字段。它是这一晚唯一能被你带出去的东西，所以必须具体、看得见摸得着。',
+    'options 必须恰好 3 条，三个 risk 不得全同。',
+    '【篇幅是硬指标】正文恰好 2 段，总共不超过 140 字。超出的部分会被直接裁掉，所以你写满就等于被砍，别把话说完、别铺垫。',
+    '三条选项必须是三种不同的应对姿态（靠近／退开／改变局面），不许是同一个动作的三种说法。',
+    '如果两条选项里有三个字以上完全一样（比如「推门进去」和「推门进去看看」），那就是同一件事，必须重写其中一条。',
+    '每条选项都要抓住正文里刚出现过的那一个具体东西——那扇门、那个声音、你手里那件东西。读者要能一眼看出它接在哪里；接不上的选项等于没给。',
+    '三条选项合起来要能走向不同的方向：其中至少一条会把你带出当前这个空间，或者把当前这个局面变掉。',
+    '禁止输出生命、伤害、危险度任何数字——数值由引擎裁定。',
+    'recap 必须保留未结线索、人物处境与不可逆事件，不要只复述气氛。'
+  ].join('\n');
+
+  function systemPrompt(state) {
+    const parts = [
+      '你是《活不过今晚》的叙述引擎。这是一场惊悚求生的互动叙事：玩家只剩这一晚，故事只会以他死去结束。',
+      '整局不换调子：同一套用词、同一种节奏、同一个世界讲道理的方式。恐惧来自「有什么地方不对」，不来自形容词。',
+      '用第二人称「你」写。推进靠**后果**，不靠换场：先把上一回合那个选择造成的结果写透——谁动了、什么东西变了、代价落在哪里；不要急着把场景搬走。同一间屋子可以连续待很多回合。宁可这一晚走得慢，也不要跳过因果。',
+      '不许说车轱辘话：上一个回合已经写过的动作、形容、意象，不许再原样写一遍。每回合至少往前挪一格——一个新的事实、一条新线索、一个不可逆的变化。慢不等于原地打转。',
+      '人物要有人味儿：第一次出场的配角就给他一个称呼或名字（老周、戴毡帽的、店里那个瘦子），之后一直用这个叫法。不许整局都用「靠柱那人」「柜台后的人」这种位置指代。',
+      '起句要有变化：不要每回合都用「你右手…」「你左手…」开头。让动作从不同的地方开始——对方的动作、环境的变化、声音、温度。',
+      NARRATOR_CARD,
+      HARD_BANS
+    ];
+    if (state.anchor) {
+      parts.push('【锚段】下面这段是作者认可的语感样本。模仿它的句长、呼吸与信息密度，**不要抄它的词句**，不要出现它的人物与地名：\n' + state.anchor);
+    }
+    const forbid = forbiddenSceneBlock(state);
+    if (forbid) parts.push(forbid);
+    parts.push(OUTPUT_CONTRACT);
+    return parts.join('\n\n');
+  }
+
+  function contextBlock(state, opts) {
+    const o = opts || {};
+    const parts = [
+      '【种子（本局不可变）】' + state.seed,
+      statusBlock(state)
+    ];
+    if (state.recap) parts.push('【前情提要】' + state.recap);
+    const facts = factsBlock(state);
+    if (facts) parts.push(facts);
+    const recent = recentBlock(state);
+    if (recent) parts.push(recent);
+    // 自反馈：上一回合的 AI 腔与重复率，只喂进上下文，不额外调用模型（ADR-0005）
+    if (state.review && state.review.feedback && state.review.feedback.length) {
+      parts.push('【上一回合你写出的毛病（这一回合必须改掉）】\n'
+        + state.review.feedback.map(function (line) { return '- ' + line; }).join('\n'));
+    }
+    const lastChoice = o.pendingChoice || lastChoiceLabel(state);
+    if (lastChoice) {
+      const label = typeof lastChoice === 'string' ? lastChoice : lastChoice.label;
+      const level = typeof lastChoice === 'string' ? '' : (lastChoice.level || '');
+      parts.push('【你刚才选的是】「' + label + '」' + (level ? '（' + level + '）' : '')
+        + '——第 1 段必须从这个动作的直接后果写起：动的是哪只手、哪只脚，谁先开口。不许换成别的动作，不许跳过它直接推进。');
+    }
+    // 安全档的代价要能被感觉到：这一回合没往前走，时间却过去了
+    if (o.pendingRisk === 'safe') {
+      parts.push('【代价】玩家这一步选的是安全档——他没有走近任何东西，也没有拿到任何东西，而时间过去了。'
+        + '正文里必须出现一个具体的、正在逼近的压力：某个声音近了半尺、某样东西少了一件、某个人的耐心薄了一层。'
+        + '不许写成一切照旧。');
+    }
+    parts.push('【现在】请写出第 ' + state.turn + ' 回合的内容：玩家上一回合的选择已经生效。第 1 段把它的后果写透（代价是什么、局面因此怎么变了），第 2 段才让新的压力浮现。不要换场，不要赶进度。');
+    if (o.screenRetry) parts.push('【注意】上一次生成因内容越界被拦截，请换一种写法重写本回合，避开血腥与情色的具体细节。');
+    if (o.detachedRetry) parts.push('【注意】你上一次给的三条选项和正文接不上——这一回合每条选项都必须抓住正文里刚出现过的那个具体东西，让人觉得它就是从你眼前这一句里长出来的。');
+    if (o.repair) parts.push('【注意】上一次输出不是合法 JSON，请只输出 JSON。');
+    return parts.join('\n\n');
+  }
+
+  function buildMessages(state, opts) {
+    return [
+      { role: 'system', content: systemPrompt(state) },
+      { role: 'user', content: contextBlock(state, opts) }
+    ];
+  }
+
+  function repairMessages(raw) {
+    return [
+      { role: 'system', content: '你是一个 JSON 修复器。只输出一个合法 JSON 对象，不要解释，不要代码围栏。' },
+      { role: 'user', content: '下面这段文本应该是一个回合契约，但它不是合法 JSON。请原样修成合法 JSON，字段与内容都不要改写：\n\n' + String(raw).slice(0, 4000) }
+    ];
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 状态
+   * ------------------------------------------------------------------ */
+  function freshState() {
+    return {
+      seed: '',
+      turn: 1,
+      hp: LIMITS.hpStart,
+      danger: 0,
+      cards: [],
+      cardsUsed: [],
+      recap: '',
+      narration: '',
+      options: [],
+      scene: '',
+      recent: [],
+      scenes: [],
+      forbiddenScenes: [],
+      warnings: [],
+      log: [],
+      pendingRoll: null,
+      pendingPickup: null,
+      pendingKeepsake: null,
+      review: null,
+      anchor: '',
+      keepsakes: [],
+      facts: [],
+      aiScores: {},
+      stats: { providerCalls: 0, parseErrors: 0, repairs: 0, screenHits: 0, degradations: 0, reviews: 0, trims: 0, detachedRetries: 0 },
+      ended: false,
+      death: null,
+      startedAt: new Date().toISOString()
+    };
+  }
+
+  function createEngine(opts) {
+    const options = opts || {};
+    const provider = options.provider;
+    if (!provider || typeof provider.complete !== 'function') {
+      throw new Error('createEngine 需要 provider.complete(messages)');
+    }
+    const rngSeed = options.rngSeed === undefined || options.rngSeed === null ? Date.now() : options.rngSeed;
+    const rng = mulberry32(hashSeed(String(rngSeed)));
+    const state = freshState();
+    state.anchor = options.anchor ? String(options.anchor).trim().slice(0, 1200) : '';
+
+    function snapshot() {
+      return JSON.parse(JSON.stringify(state));
+    }
+
+    function restore(saved) {
+      const s = JSON.parse(JSON.stringify(saved));
+      Object.keys(state).forEach(function (k) { delete state[k]; });
+      Object.assign(state, s);
+    }
+
+    async function callProvider(messages, extra) {
+      state.stats.providerCalls++;
+      const text = await provider.complete(messages, extra);
+      return typeof text === 'string' ? text : String(text);
+    }
+
+    // 生成一回合：解析（含一次修复）→ 篇幅裁剪 → 内容过滤（含重生成/降级）→ 选项接地（含一次重生成）
+    async function fetchTurn(opts) {
+      const raw = await callProvider(buildMessages(state, opts), Object.assign({ turn: state.turn }, opts || {}));
+      let turn;
+      try {
+        turn = parseTurn(raw);
+      } catch (e) {
+        if (e.name !== 'TurnParseError') throw e;
+        state.stats.parseErrors++;
+        const fixed = await callProvider(repairMessages(raw), { repair: true });
+        turn = parseTurn(fixed); // 二次失败向上抛，调用方保证状态未被改动
+        state.stats.repairs++;
+      }
+      return settleTurn(turn);
+    }
+
+    // 三条选项里两条以上连一个二元片段都接不上正文 = 脱钩
+    function isDetached(turn) {
+      const g = ungroundedOptions(turn.narration, turn.options);
+      return g.filter(function (h) { return h === 0; }).length >= 2;
+    }
+
+    async function generateTurn(base) {
+      const b = base || {};
+      let turn = await fetchTurn(b);
+      let hit = screen(turn.narration);
+
+      if (hit) {
+        state.stats.screenHits++;
+        const retry = await fetchTurn(Object.assign({}, b, { screenRetry: true }));
+        if (screen(retry.narration)) {
+          state.stats.degradations++;
+          return {
+            turn: {
+              narration: NEUTRAL_LINE,
+              scene: retry.scene,
+              recap: retry.recap,
+              options: NEUTRAL_OPTIONS.map(function (x) { return { label: x.label, risk: x.risk }; }),
+              pickup: null
+            },
+            degraded: true,
+            hit: hit
+          };
+        }
+        turn = retry;
+        hit = null;
+      }
+
+      // 选项接不上正文 / 三条其实是同一件事：再要一次（只重试一次，别把调用数拖爆）
+      if (isDetached(turn) || similarOptions(turn.options).length > 0) {
+        state.stats.detachedRetries++;
+        const retry = await fetchTurn(Object.assign({}, b, { detachedRetry: true }));
+        if (!isDetached(retry) && similarOptions(retry.options).length === 0 && !screen(retry.narration)) {
+          turn = retry;
+        } else if (isDetached(turn)) {
+          state.warnings.push({ turn: state.turn, code: 'options-detached', grounding: ungroundedOptions(turn.narration, turn.options) });
+        }
+      }
+      const sim = similarOptions(turn.options);
+      if (sim.length) state.warnings.push({ turn: state.turn, code: 'options-similar', pairs: sim });
+      return { turn: turn, degraded: false, hit: hit };
+    }
+
+    // 篇幅硬约束落在这里：裁过就把「写长了」记进 warning（玩家看到的是裁后的）
+    function settleTurn(turn) {
+      const t = trimNarration(turn.narration);
+      if (t.trimmed) {
+        turn.narration = t.text;
+        state.stats.trims++;
+        state.warnings.push({ turn: state.turn, code: 'too-long' });
+      }
+      return turn;
+    }
+
+    // 结构扫描自反馈：只在本地算，结果进下一回合的上下文，绝不额外调用模型
+    function reviewTurn(turn, degraded) {
+      if (!NOAI || typeof NOAI.review !== 'function' || degraded) return null;
+      state.stats.reviews++;
+      const prior = state.recent.map(function (r) { return { turn: r.turn, narration: r.narration }; });
+      const rev = NOAI.review(turn.narration, { recent: prior, maxFeedback: 4 });
+      if (rev) {
+        state.aiScores[state.turn] = rev.score;
+        // 选项与正文脱钩：三条全接不上才算（单条接不上可能是正常写法）
+        const ground = ungroundedOptions(turn.narration, turn.options);
+        rev.optionGrounding = ground;
+        if (ground.length && ground.filter(function (h) { return h === 0; }).length >= 2) {
+          rev.detached = true;
+          rev.feedback = ['上一回合三条选项和正文没有关系——每条选项都必须抓住正文里刚出现过的那一个具体东西（那扇门、那个声音、你手里那件东西），让人一眼看出它接在哪。']
+            .concat(rev.feedback || []).slice(0, 4);
+        }
+        if (rev.score >= 60) {
+          state.warnings.push({ turn: state.turn, code: 'ai-flavor', score: rev.score, level: rev.level });
+        }
+        if (rev.shingle >= 0.10) {
+          state.warnings.push({ turn: state.turn, code: 'near-duplicate', shingle: rev.shingle, withTurn: rev.shingleTurn });
+        }
+        const priorNarr = state.recent.map(function (r) { return r.narration; });
+        const repeats = repeatedSentences(turn.narration, priorNarr);
+        if (repeats.length) {
+          state.warnings.push({ turn: state.turn, code: 'verbatim-repeat', sentences: repeats.length });
+          rev.feedback = ['这几句你前面已经原样写过了：「' + repeats[0].slice(0, 24) + '」——不要再写一遍，换成新的事实或新的动作。']
+            .concat(rev.feedback || []).slice(0, 5);
+        }
+        // 三条选项其实是同一件事：进病志，下一回合必须改
+        const sim = similarOptions(turn.options);
+        if (sim.length) {
+          rev.similarOptions = sim;
+          rev.feedback = ['上一回合有两条选项其实是同一件事（' + Math.round(sim[0].ratio * 100) + '% 的字完全一样）——三条必须是三种不同的应对姿态。']
+            .concat(rev.feedback || []).slice(0, 5);
+        }
+        // 短语级口癖：真实样本里最显眼的一条（「靠柱那人」一局用了 10 次）
+        const ticks = repeatedPhrases(turn.narration, priorNarr);
+        if (ticks.length) {
+          state.warnings.push({ turn: state.turn, code: 'phrase-tic', phrases: ticks });
+          rev.phrases_tic = ticks;
+          rev.feedback = ['「' + ticks[0] + '」这个说法你已经连着好几个回合在用了——换一种指代，或者干脆给这个人一个名字。']
+            .concat(rev.feedback || []).slice(0, 5);
+        }
+      }
+      return rev;
+    }
+
+    function acceptTurn(turn) {
+      state.narration = turn.narration;
+      state.scene = turn.scene;
+      state.options = turn.options;
+      state.recap = turn.recap.slice(0, LIMITS.recapMax);
+
+      // 反重复：先把历史挂进黑名单，再判断本回合是否撞车
+      if (state.scenes.indexOf(turn.scene) !== -1 && state.forbiddenScenes.indexOf(turn.scene) === -1) {
+        state.warnings.push({ turn: state.turn, code: 'scene-repeat', scene: turn.scene });
+        state.forbiddenScenes.push(turn.scene);
+        if (state.forbiddenScenes.length > 3) state.forbiddenScenes.shift();
+      }
+      state.scenes.push(turn.scene);
+      if (state.scenes.length > LIMITS.sceneBlacklist) {
+        state.scenes = state.scenes.slice(-LIMITS.sceneBlacklist);
+      }
+
+      state.recent.push({ turn: state.turn, narration: turn.narration, choiceLabel: null, risk: null, roll: null, damage: null });
+      if (state.recent.length > LIMITS.recentTurns) state.recent.shift();
+
+      if (turn.fact) {
+        state.facts.push({ turn: state.turn, text: turn.fact });
+        if (state.facts.length > LIMITS.factKeep) state.facts = state.facts.slice(-LIMITS.factKeep);
+      }
+      return turn;
+    }
+
+    async function start(seed) {
+      if (state.narration) throw new Error('本局已经开始');
+      state.seed = (seed && String(seed).trim())
+        ? String(seed).trim()
+        : SEED_POOL[Math.floor(rng() * SEED_POOL.length)];
+      const g = await generateTurn();
+      state.review = reviewTurn(g.turn, g.degraded);
+      acceptTurn(g.turn);
+      state.pendingPickup = g.turn.pickup;
+      state.pendingKeepsake = g.turn.keepsake;
+      state.degraded = g.degraded;
+      return { seed: state.seed, turn: state.turn, narration: state.narration, options: state.options, degraded: g.degraded };
+    }
+
+    async function step(choice) {
+      if (state.ended) throw new Error('本局已结束');
+      if (!state.options.length) throw new Error('还没有可选的选项，先 start()');
+
+      const prevTurn = state.turn;
+      const idx = choice === 'random' ? Math.floor(rng() * state.options.length) : Number(choice);
+      if (!(idx >= 0 && idx < state.options.length)) throw new Error('选项下标越界：' + choice);
+      const picked = state.options[idx];
+      const riskSpec = RISK[picked.risk];
+      const hpBefore = state.hp;
+      const dangerBefore = state.danger;
+
+      // 骰子先落在待定区：生成失败时整回合不提交，重试也不会重骰（防刷骰）
+      let pending = state.pendingRoll;
+      if (!pending || pending.turn !== prevTurn || pending.choice !== idx) {
+        const roll = rollFor(picked.risk, rng);
+        pending = {
+          turn: prevTurn,
+          choice: idx,
+          roll: roll,
+          damage: damageFor(roll, state.danger, prevTurn),
+          wonCard: roll >= riskSpec.cardThreshold,
+          wonKeepsake: roll >= riskSpec.keepsakeThreshold
+        };
+      }
+
+      const hpAfterDamage = state.hp - pending.damage;
+      const cardAvailable = state.cards.length > 0 || pending.wonCard;
+      const willEnd = hpAfterDamage <= 0 && !cardAvailable;
+      const pickup = state.pendingPickup || null;
+      const keepsake = state.pendingKeepsake || null;
+
+      let generated = null;
+      if (!willEnd) {
+        try {
+          state.turn = prevTurn + 1;
+          // 关键：原子提交意味着此刻 last.choiceLabel 还没写，必须把这一选择显式带进上下文，
+          // 否则模型根本不知道玩家刚选了哪一条（正文就会换成别的动作）。
+          const level = pending.damage >= LIMITS.hpStart * 0.25 ? '这一下很重'
+            : pending.damage >= LIMITS.hpStart * 0.10 ? '这一下不轻'
+            : pending.damage > 0 ? '只擦到一点' : '没有实质伤害';
+          generated = await generateTurn({
+            pendingChoice: { label: picked.label, level: level },
+            pendingRisk: picked.risk
+          });
+        } catch (e) {
+          state.turn = prevTurn;
+          state.pendingRoll = pending;
+          throw e;
+        }
+      }
+
+      // —— 到这里才提交：此前任何失败都没有改动生命 / 危险度 / 回合数 ——
+      state.pendingRoll = null;
+      state.pendingPickup = null;
+      state.pendingKeepsake = null;
+      state.hp = hpAfterDamage;
+      state.danger = dangerBefore + riskSpec.dangerStep;
+
+      let cardGained = null;
+      if (pending.wonCard) {
+        cardGained = {
+          name: (pickup && pickup.name) || FALLBACK_CARDS[Math.floor(rng() * FALLBACK_CARDS.length)],
+          note: (pickup && pickup.note) || '它替你把最坏的那一下挡了过去'
+        };
+        state.cards.push(cardGained);
+      }
+
+      // 关键物品：比底牌更稀有的骰子结果，拿得到就真能带出去（纯叙事收益，不改数值）
+      let keepsakeGained = null;
+      if (pending.wonKeepsake && keepsake && keepsake.name) {
+        keepsakeGained = { name: keepsake.name, note: keepsake.note || '' };
+        state.keepsakes.push({ turn: prevTurn, name: keepsakeGained.name, note: keepsakeGained.note });
+      }
+
+      let savedByCard = false;
+      let consumed = null;
+      if (state.hp <= 0) {
+        if (state.cards.length > 0) {
+          consumed = state.cards.pop();
+          state.cardsUsed.push({ turn: prevTurn, name: consumed.name });
+          state.hp = 1;
+          savedByCard = true;
+        } else {
+          state.ended = true;
+        }
+      }
+
+      const last = state.recent[state.recent.length - 1];
+      if (last && last.turn === prevTurn) {
+        last.choiceLabel = picked.label;
+        last.risk = picked.risk;
+        last.roll = pending.roll;
+        last.damage = pending.damage;
+        last.cardGained = cardGained ? cardGained.name : null;
+        last.savedByCard = savedByCard;
+        last.cardUsed = consumed ? consumed.name : null;
+        last.keepsakeGained = keepsakeGained ? keepsakeGained.name : null;
+      }
+
+      const record = {
+        turn: prevTurn,
+        option: picked.label,
+        narration: (last && last.turn === prevTurn) ? last.narration : '',
+        risk: picked.risk,
+        riskZh: riskSpec.zh,
+        roll: pending.roll,
+        multiplier: Number((pending.damage / (pending.roll || 1)).toFixed(3)),
+        damage: pending.damage,
+        hpBefore: hpBefore,
+        hpAfter: state.hp,
+        dangerBefore: dangerBefore,
+        dangerAfter: state.danger,
+        cardGained: cardGained ? cardGained.name : null,
+        savedByCard: savedByCard,
+        cardUsed: consumed ? consumed.name : null,
+        keepsakeGained: keepsakeGained ? keepsakeGained.name : null
+      };
+      state.log.push(record);
+
+      if (state.ended) {
+        state.death = {
+          turn: record.turn,
+          option: record.option,
+          riskZh: record.riskZh,
+          roll: record.roll,
+          damage: record.damage,
+          hpBefore: record.hpBefore,
+          dangerAfter: record.dangerAfter,
+          cardsUsed: state.cardsUsed.slice(),
+          keepsakes: state.keepsakes.slice(),
+          facts: state.facts.slice(),
+          recap: state.recap,
+          seed: state.seed
+        };
+        return { ending: state.death, record: record, state: snapshot() };
+      }
+
+      return finishTurn(record, keepsakeGained, savedByCard, generated);
+    }
+
+    function finishTurn(record, keepsakeGained, savedByCard, generated) {
+      // 底牌替死之后，下一回合的叙述要承接「你活下来了」
+      state.review = reviewTurn(generated.turn, generated.degraded);
+      acceptTurn(generated.turn);
+      state.pendingPickup = generated.turn.pickup;
+      state.pendingKeepsake = generated.turn.keepsake;
+
+      return {
+        turn: state.turn,
+        narration: state.narration,
+        options: state.options,
+        record: record,
+        savedByCard: savedByCard,
+        keepsake: keepsakeGained,
+        degraded: generated.degraded,
+        state: snapshot()
+      };
+    }
+
+    return {
+      start: start,
+      step: step,
+      snapshot: snapshot,
+      restore: restore,
+      getState: function () { return state; }
+    };
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 战报
+   * ------------------------------------------------------------------ */
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  function stamp(iso) {
+    const d = iso ? new Date(iso) : new Date();
+    return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '-' + pad2(d.getHours()) + pad2(d.getMinutes());
+  }
+
+  function toMarkdown(run) {
+    const s = run.state || run;
+    const lines = [];
+    lines.push('# 活不过今晚 · 战报');
+    lines.push('');
+    lines.push('- 种子：' + s.seed);
+    lines.push('- 回合数：' + (s.log ? s.log.length : s.turn) + ' 回合');
+    lines.push('- 结束时生命：' + s.hp + ' / ' + LIMITS.hpStart);
+    lines.push('- 结束时危险度：' + s.danger);
+    if (s.death) {
+      lines.push('- 死因：第 ' + s.death.turn + ' 回合选择「' + s.death.option + '」（' + s.death.riskZh + '档），掷出 ' +
+        s.death.roll + '，受到 ' + s.death.damage + ' 点伤害');
+    }
+    lines.push('');
+    lines.push('## 逐回合');
+    lines.push('');
+    lines.push('| 回合 | 选择 | 风险档 | 骰值 | 伤害 | 生命 | 危险度 | 底牌 |');
+    lines.push('| --- | --- | --- | --- | --- | --- | --- | --- |');
+    const log = s.log || [];
+    log.forEach(function (r) {
+      const card = r.cardGained ? '＋' + r.cardGained : (r.cardUsed ? '－' + r.cardUsed : '');
+      lines.push('| ' + r.turn + ' | ' + r.option + ' | ' + r.riskZh + ' | ' + r.roll + ' | ' + r.damage +
+        ' | ' + r.hpAfter + ' | ' + r.dangerAfter + ' | ' + card + ' |');
+    });
+    if (s.cardsUsed && s.cardsUsed.length) {
+      lines.push('');
+      lines.push('## 替你死过的底牌');
+      lines.push('');
+      s.cardsUsed.forEach(function (c) { lines.push('- 第 ' + c.turn + ' 回合：' + c.name); });
+    }
+    if (s.keepsakes && s.keepsakes.length) {
+      lines.push('');
+      lines.push('## 你带出来的东西');
+      lines.push('');
+      s.keepsakes.forEach(function (k) { lines.push('- 第 ' + k.turn + ' 回合：' + k.name + (k.note ? '（' + k.note + '）' : '')); });
+    } else {
+      lines.push('');
+      lines.push('## 你带出来的东西');
+      lines.push('');
+      lines.push('- 无。这一晚什么都没能带走。');
+    }
+    if (s.facts && s.facts.length) {
+      lines.push('');
+      lines.push('## 无法挽回的事');
+      lines.push('');
+      s.facts.forEach(function (f) { lines.push('- 第 ' + f.turn + ' 回合：' + f.text); });
+    }
+    lines.push('');
+    lines.push('---');
+    lines.push('');
+    lines.push('内容由 AI 实时生成。');
+    return lines.join('\n');
+  }
+
+  /* 纯正文导出：给 tools/noai-probe.mjs 回放用（表格和元数据都会干扰扫描） */
+  function narrationDump(run) {
+    const s = run.state || run;
+    const lines = [];
+    lines.push('# ' + (s.seed || ''));
+    lines.push('');
+    (s.log || []).forEach(function (r) {
+      lines.push('=== 第 ' + r.turn + ' 回合 ===');
+      lines.push(r.narration || '（这一回合没有存正文）');
+      lines.push('');
+    });
+    if (!lines.length) lines.push('（没有正文）');
+    return lines.join('\n');
+  }
+
+  function shareText(s) {
+    const s2 = s.state || s;
+    const turns = s2.log ? s2.log.length : s2.turn;
+    return [
+      '《活不过今晚》',
+      '我撑了 ' + turns + ' 个回合，最后没能走出那一晚。',
+      '种子：' + s2.seed,
+      '用同一种子开局，你会走进一个相近但不相同的夜晚。'
+    ].join('\n');
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 流式正文的增量抽取（UI 用；纯函数，可测）
+   * ------------------------------------------------------------------ */
+  function extractNarration(buffer) {
+    if (typeof buffer !== 'string') return '';
+    const key = buffer.indexOf('"narration"');
+    if (key === -1) return '';
+    let i = buffer.indexOf('"', key + '"narration"'.length);
+    if (i === -1) return '';
+    i += 1;
+    let out = '';
+    let esc = false;
+    for (; i < buffer.length; i++) {
+      const ch = buffer[i];
+      if (esc) {
+        if (ch === 'n') out += '\n';
+        else if (ch === 't') out += '\t';
+        else if (ch === '"') out += '"';
+        else if (ch === '\\') out += '\\';
+        else if (ch === 'u' && buffer.length >= i + 5) {
+          const hex = buffer.slice(i + 1, i + 5);
+          if (/^[0-9a-fA-F]{4}$/.test(hex)) { out += String.fromCharCode(parseInt(hex, 16)); i += 4; }
+        }
+        esc = false;
+        continue;
+      }
+      if (ch === '\\') { esc = true; continue; }
+      if (ch === '"') return out;
+      out += ch;
+    }
+    return out;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 错误分类（UI 层用它决定文案与重试次数）
+   * ------------------------------------------------------------------ */
+  const ERROR_ZH = {
+    auth: 'Key 无效或没有权限',
+    rate: '额度或频率受限',
+    network: '网络连接失败',
+    server: '服务端出错',
+    format: '当前模型不支持 JSON 输出',
+    unknown: '请求失败'
+  };
+
+  function classifyError(status, message) {
+    const msg = String(message || '');
+    if (/response_format/i.test(msg) && (status === 400 || status === 422)) {
+      return { kind: 'format', retry: 0, dropFormat: true, zh: ERROR_ZH.format };
+    }
+    if (status === 401 || status === 403) return { kind: 'auth', retry: 0, dropFormat: false, zh: ERROR_ZH.auth };
+    if (status === 429) return { kind: 'rate', retry: 1, dropFormat: false, zh: ERROR_ZH.rate };
+    if (status === 0 || status === undefined || status === null) {
+      return { kind: 'network', retry: 2, dropFormat: false, zh: ERROR_ZH.network };
+    }
+    if (status >= 500) return { kind: 'server', retry: 2, dropFormat: false, zh: ERROR_ZH.server };
+    return { kind: 'unknown', retry: 0, dropFormat: false, zh: ERROR_ZH.unknown };
+  }
+
+  return {
+    RISK: RISK,
+    NARRATOR_CARD: NARRATOR_CARD,
+    noaiAvailable: !!(NOAI && NOAI.available),
+    noaiVersion: NOAI ? NOAI.LEXICON_VERSION : null,
+    RISK_KEYS: RISK_KEYS,
+    LIMITS: LIMITS,
+    SEED_POOL: SEED_POOL,
+    ungroundedOptions: ungroundedOptions,
+    validFact: validFact,
+    repeatedSentences: repeatedSentences,
+    KEYWORDS: KEYWORDS,
+    NEUTRAL_LINE: NEUTRAL_LINE,
+    NEUTRAL_OPTIONS: NEUTRAL_OPTIONS,
+    mulberry32: mulberry32,
+    hashSeed: hashSeed,
+    rollFor: rollFor,
+    damageFor: damageFor,
+    parseTurn: parseTurn,
+    trimNarration: trimNarration,
+    repeatedPhrases: repeatedPhrases,
+    closeSentence: closeSentence,
+    screen: screen,
+    classifyError: classifyError,
+    buildMessages: buildMessages,
+    repairMessages: repairMessages,
+    systemPrompt: systemPrompt,
+    contextBlock: contextBlock,
+    statusBlock: statusBlock,
+    factsBlock: factsBlock,
+    createEngine: createEngine,
+    toMarkdown: toMarkdown,
+    narrationDump: narrationDump,
+    similarOptions: similarOptions,
+    shareText: shareText,
+    stamp: stamp,
+    extractNarration: extractNarration
+  };
+});
+
+</script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); };
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* 引擎没加载上时，别给一片「看着正常但点什么都没反应」的页面。
+   * 这是「发给别人却用不了」最常见的一类：对方拿到的是开发态的 index.html，
+   * 同目录缺了 engine.js / noai-lite.js / noai-data.js。 */
+  if (typeof HBJ === 'undefined') {
+    var bootErr = $('#boot-error');
+    if (bootErr) {
+      bootErr.hidden = false;
+      bootErr.textContent = '引擎没加载上。你打开的大概是开发态的 index.html，它需要同目录的 '
+        + 'engine.js / noai-lite.js / noai-data.js 三个文件；要发给别人，请用 dist/活不过今晚.html 这一个文件（引擎和词库都内联在里面，什么都不缺）。';
+    }
+    return;
+  }
+
+  var STORE = {
+    config: 'hbj.config',
+    current: 'hbj.current',
+    runs: 'hbj.runs',
+    tally: 'hbj.tally'
+  };
+
+  var state = { engine: null, provider: null, cfg: null, busy: false, storageOK: true };
+
+  /* ---------------- 存储 ---------------- */
+  function read(key) {
+    try { return JSON.parse(window.localStorage.getItem(key) || 'null'); }
+    catch (e) { state.storageOK = false; return null; }
+  }
+  function write(key, value) {
+    try { window.localStorage.setItem(key, JSON.stringify(value)); }
+    catch (e) { state.storageOK = false; }
+  }
+  function drop(key) {
+    try { window.localStorage.removeItem(key); } catch (e) { state.storageOK = false; }
+  }
+
+  /* ---------------- 配置 ---------------- */
+  function loadConfig() {
+    var local = window.__HBJ_LOCAL__ || {};
+    var stored = read(STORE.config) || {};
+    return {
+      baseUrl: local.baseUrl || stored.baseUrl || 'https://api.deepseek.com/v1',
+      model: local.model || stored.model || 'deepseek-chat',
+      apiKey: local.apiKey || stored.apiKey || '',
+      anchor: local.anchor || stored.anchor || '',
+      fromLocal: !!(local.apiKey || local.baseUrl || local.model)
+    };
+  }
+
+  function ChatError(message, kind) {
+    var e = new Error(message);
+    e.name = 'ChatError';
+    e.kind = kind || 'unknown';
+    return e;
+  }
+
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  /* 连通性自检：把「用不了」变成一句能读懂的话。
+   * 不读已保存的配置，直接用输入框里的当前值——用户常常是「填了但没存」。 */
+  async function diagnose() {
+    var out = $('#cfg-diag');
+    var baseUrl = ($('#cfg-base').value.trim() || 'https://api.deepseek.com/v1').replace(/\/+$/, '');
+    var model = $('#cfg-model').value.trim() || 'deepseek-chat';
+    var key = $('#cfg-key').value.trim();
+    if (!key || key.indexOf('•') === 0) { out.textContent = '先把 Key 填上，再点测。'; return; }
+    out.textContent = '正在连 ' + baseUrl + ' …';
+    var t0 = Date.now();
+    var res;
+    try {
+      res = await fetch(baseUrl + '/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+        body: JSON.stringify({ model: model, messages: [{ role: 'user', content: 'ping' }], max_tokens: 4, stream: false })
+      });
+    } catch (e) {
+      var fileMode = (typeof location !== 'undefined' && location.protocol === 'file:');
+      out.textContent = '✗ 请求根本没发出去（浏览器层面被挡了）。' + (fileMode
+        ? '你现在是双击本地文件打开的，这个接口可能不允许 file:// 页面直连——把页面放到一个 https 地址（GitHub Pages / 任何静态托管）再试。'
+        : '检查：接口地址是否写错、网络是否通、这个服务是否允许浏览器直连（有些中转站不允许）。');
+      return;
+    }
+    if (!res.ok) {
+      var text = '';
+      try { text = await res.text(); } catch (e2) { text = ''; }
+      var info = HBJ.classifyError(res.status, text);
+      var extra = '';
+      if (info.kind === 'auth') extra = '——Key 无效、没权限，或者余额为 0。';
+      else if (info.kind === 'rate') extra = '——额度或频率受限，过一会儿再试。';
+      else if (info.kind === 'unknown' && text) extra = '——' + String(text).slice(0, 160);
+      out.textContent = '✗ ' + info.zh + '（HTTP ' + res.status + '）' + extra;
+      return;
+    }
+    var ms = Date.now() - t0;
+    out.textContent = '✓ 通了：' + ms + ' ms，模型 ' + model + '。可以点「存好」开始了。';
+  }
+
+  async function chat(messages, onDelta, attempt, opts) {
+    attempt = attempt || 0;
+    opts = opts || {};
+    var cfg = state.cfg;
+    var url = String(cfg.baseUrl || '').replace(/\/+$/, '') + '/chat/completions';
+    var body = { model: cfg.model, messages: messages, stream: true, temperature: 0.95 };
+    if (!opts.dropFormat) body.response_format = { type: 'json_object' };
+
+    var res;
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.apiKey },
+        body: JSON.stringify(body)
+      });
+    } catch (err) {
+      var net = HBJ.classifyError(0, err && err.message);
+      if (attempt < net.retry) { await sleep(500 * Math.pow(2, attempt)); return chat(messages, onDelta, attempt + 1, opts); }
+      throw ChatError(net.zh, net.kind);
+    }
+
+    if (!res.ok) {
+      var text = '';
+      try { text = await res.text(); } catch (e) { text = ''; }
+      var info = HBJ.classifyError(res.status, text);
+      if (info.dropFormat && !opts.dropFormat) {
+        return chat(messages, onDelta, attempt, { dropFormat: true });
+      }
+      if (attempt < info.retry) {
+        await sleep(700 * Math.pow(2, attempt));
+        return chat(messages, onDelta, attempt + 1, opts);
+      }
+      throw ChatError(info.zh + '（HTTP ' + res.status + '）', info.kind);
+    }
+
+    var ctype = (res.headers.get('content-type') || '').toLowerCase();
+    if (ctype.indexOf('application/json') !== -1) {
+      var json = await res.json();
+      var content = json && json.choices && json.choices[0] && json.choices[0].message
+        ? String(json.choices[0].message.content || '') : '';
+      if (onDelta && content) onDelta(content, content);
+      return content;
+    }
+
+    var reader = res.body.getReader();
+    var decoder = new TextDecoder();
+    var buffer = '';
+    var out = '';
+    while (true) {
+      var chunk = await reader.read();
+      if (chunk.done) break;
+      buffer += decoder.decode(chunk.value, { stream: true });
+      var nl;
+      while ((nl = buffer.indexOf('\n')) >= 0) {
+        var line = buffer.slice(0, nl).trim();
+        buffer = buffer.slice(nl + 1);
+        if (!line || line.indexOf('data:') !== 0) continue;
+        var payload = line.slice(5).trim();
+        if (!payload || payload === '[DONE]') continue;
+        try {
+          var j = JSON.parse(payload);
+          var d = j && j.choices && j.choices[0] && j.choices[0].delta;
+          var piece = d && typeof d.content === 'string' ? d.content : '';
+          if (piece) {
+            out += piece;
+            if (onDelta) onDelta(piece, out);
+          }
+        } catch (e) { /* 半行 JSON 忽略 */ }
+      }
+    }
+    return out;
+  }
+
+  function buildProvider() {
+    var provider = {
+      onDelta: null,
+      async complete(messages, extra) {
+        var wantStream = typeof provider.onDelta === 'function' && !reduceMotion;
+        var cb = wantStream ? provider.onDelta : null;
+        return chat(messages, cb, 0, {});
+      }
+    };
+    return provider;
+  }
+
+  /* ---------------- 渲染 ---------------- */
+  function show(name) {
+    ['setup', 'start', 'game', 'death'].forEach(function (k) {
+      var el = $('#screen-' + k);
+      if (el) el.classList.toggle('on', k === name);
+    });
+  }
+
+  function riskZh(risk) { return HBJ.RISK[risk] ? HBJ.RISK[risk].zh : risk; }
+
+  /* 选择回显：点了什么就写在正文上方，让玩家看得见自己那一步 */
+  function setEcho(label) {
+    var el = $('#choice-echo');
+    if (!el) return;
+    el.textContent = label ? '你选择了「' + label + '」' : '';
+  }
+
+  /* 关键物品：这是冒险唯一能真正「带出去」的东西，所以要在界面上给足存在感 */
+  function setKeepsake(text) {
+    var el = $('#keepsake-line');
+    if (!el) return;
+    el.textContent = text || '';
+  }
+
+  /* 玩家看不到任何数值：生命、危险度、伤害、掷骰全部在暗处算。
+   * 选项只标风险档（安全/冒险/致命）与说法，具体掉多少要靠自己体会。 */
+  function renderOptions(s, onPick) {
+    var box = $('#options');
+    box.innerHTML = '';
+    s.options.forEach(function (o, i) {
+      var btn = document.createElement('button');
+      btn.className = 'opt';
+      btn.innerHTML = '<span class="risk risk-' + o.risk + '">' + riskZh(o.risk)
+        + '</span><span class="label"></span>';
+      btn.querySelector('.label').textContent = o.label;
+      btn.addEventListener('click', function () { onPick(i); });
+      box.appendChild(btn);
+    });
+  }
+
+  function setBusy(b) {
+    state.busy = b;
+    $('#btn-random').disabled = b;
+    Array.prototype.forEach.call(document.querySelectorAll('.opt'), function (el) { el.disabled = b; });
+  }
+
+  function notice(id, text) { var el = $(id); if (el) el.textContent = text || ''; }
+
+  function showTurn(result) {
+    $('#narration').textContent = result.narration || '';
+    renderOptions(state.engine.snapshot(), pick);
+    renderFacts(state.engine.snapshot());
+    if (result.degraded) notice('#game-notice', '这一段被内容过滤拦下了，画面模糊了一瞬——你可以照常选。');
+    else notice('#game-notice', '');
+  }
+
+  /* 让玩家中途能回看自己改变了什么——"我的选择有影响"必须有落点 */
+  function renderFacts(s) {
+    var box = $('#facts-box');
+    var list = $('#facts-list');
+    if (!box || !list) return;
+    var facts = (s && s.facts) || [];
+    if (!facts.length) { box.hidden = true; list.innerHTML = ''; return; }
+    box.hidden = false;
+    list.innerHTML = facts.map(function (f) {
+      return '<li><em>第 ' + f.turn + ' 回合</em>' + escapeHtml(f.text) + '</li>';
+    }).join('');
+  }
+
+  /* ---------------- 对局 ---------------- */
+  async function startRun(seed) {
+    state.cfg = state.cfg || loadConfig();
+    state.provider = buildProvider();
+    state.engine = HBJ.createEngine({ provider: state.provider, rngSeed: Date.now(), anchor: state.cfg.anchor });
+    show('game');
+    $('#narration').textContent = '……';
+    setEcho('');
+    setBusy(true);
+    notice('#game-notice', '');
+    var streamEl = $('#narration');
+    state.provider.onDelta = function (piece, full) {
+      var text = HBJ.extractNarration(full);
+      if (text) streamEl.textContent = text;
+      else if (full && full.trim().charAt(0) !== '{') streamEl.textContent = full;
+    };
+    try {
+      var r = await state.engine.start(seed);
+      state.provider.onDelta = null;
+      showTurn(r);
+      persist();
+    } catch (e) {
+      state.provider.onDelta = null;
+      show('start');
+      notice('#start-notice', '开局失败：' + e.message);
+    }
+    setBusy(false);
+  }
+
+  async function pick(index) {
+    if (state.busy || !state.engine) return;
+    setBusy(true);
+    notice('#game-notice', '');
+    setKeepsake('');
+    if (index !== 'random') {
+      var st0 = state.engine.getState();
+      if (st0 && st0.options[index]) setEcho(st0.options[index].label);
+    }
+    var streamEl = $('#narration');
+    state.provider.onDelta = function (piece, full) {
+      var text = HBJ.extractNarration(full);
+      if (text) streamEl.textContent = text;
+    };
+    try {
+      var r = await state.engine.step(index);
+      state.provider.onDelta = null;
+      if (r.record) setEcho(r.record.option);
+      if (r.keepsake) setKeepsake('你把它带上了：' + r.keepsake.name);
+      // 底牌第一次到手时必须解释它是什么，否则玩家永远不知道它有什么用
+      if (r.record && r.record.cardGained) {
+        notice('#game-notice', '你手里多了一张底牌：' + r.record.cardGained + '。致命的那一下，它会替你死一次。');
+      }
+      if (r.ending) {
+        death(r.ending, state.engine.snapshot());
+      } else {
+        showTurn(r);
+        if (r.savedByCard) notice('#game-notice', '那一下本该要了你的命，有什么东西替你挡了回去。');
+        persist();
+      }
+    } catch (e) {
+      state.provider.onDelta = null;
+      notice('#game-notice', '这一下没走成：' + e.message + '（本回合没有推进，你可以再点一次）');
+      renderOptions(state.engine.snapshot(), pick);
+    }
+    setBusy(false);
+  }
+
+  function persist() {
+    if (!state.engine) return;
+    var s = state.engine.snapshot();
+    if (s.ended) { drop(STORE.current); return; }
+    write(STORE.current, s);
+  }
+
+  /* ---------------- 终局 ---------------- */
+  function death(ending, s) {
+    show('death');
+    var mine = ending.keepsakes || [];
+    var facts = (s && s.facts) || [];
+    $('#death-title').textContent = '讣　告';
+    var lines = [];
+    lines.push('卒于今夜第 <b>' + ending.turn + '</b> 回合。终年不详。');
+    if (mine.length === 0) {
+      lines.push('死时两手空空——他什么也没能带出来。');
+    } else {
+      lines.push('死时身上带着 <b>' + mine.length + '</b> 件东西：'
+        + mine.map(function (k) { return '「' + escapeHtml(k.name) + '」'; }).join('、') + '。');
+    }
+    if (ending.cardsUsed && ending.cardsUsed.length) {
+      lines.push('这一晚本该结束过 <b>' + ending.cardsUsed.length + '</b> 次，是 '
+        + ending.cardsUsed.map(function (c) { return '「' + escapeHtml(c.name) + '」'; }).join('、')
+        + ' 替他挡了过去。');
+    }
+    if (facts.length) {
+      lines.push('<span class="label">这一晚有几件事再也收不回去</span>'
+        + '<ul class="deed-list">' + facts.map(function (f) {
+          return '<li><em>第 ' + f.turn + ' 回合</em>' + escapeHtml(f.text) + '</li>';
+        }).join('') + '</ul>');
+    } else {
+      lines.push('<span class="label">这一晚没有留下任何不可逆的事</span>');
+    }
+    var t = bumpTally(s);
+    lines.push('至此，你在这些晚上共死过 <b>' + t.runs + '</b> 次，一共带出过 <b>' + t.keepsakes + '</b> 件东西。');
+    lines.push('种子：<b>' + escapeHtml(ending.seed) + '</b>');
+    lines.push('内容由 AI 实时生成。');
+    $('#death-body').innerHTML = lines.map(function (t) { return '<p>' + t + '</p>'; }).join('');
+    drop(STORE.current);
+    archive(s);
+    renderHistory();
+    $('#btn-export').onclick = function () { exportMd(s); };
+    $('#btn-export-text').onclick = function () {
+      download('活不过今晚_正文_' + HBJ.stamp(s.startedAt) + '.txt', HBJ.narrationDump(s));
+    };
+    $('#btn-share').onclick = function () { share(s); };
+    $('#btn-same-seed').onclick = function () {
+      $('#seed-input').value = ending.seed;
+      notice('#start-notice', '');
+      startRun(ending.seed);
+    };
+  }
+
+  function escapeHtml(t) {
+    return String(t).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+
+  /* 记分板只认「带出去的东西」——活得久不算成绩 */
+  function bumpTally(s) {
+    var t = read(STORE.tally) || { runs: 0, keepsakes: 0, bestTurns: 0, bestKeepsakes: 0 };
+    var mine = (s.keepsakes || []).length;
+    var turns = (s.log || []).length;
+    t.runs += 1;
+    t.keepsakes += mine;
+    if (turns > t.bestTurns) t.bestTurns = turns;
+    if (mine > t.bestKeepsakes) t.bestKeepsakes = mine;
+    write(STORE.tally, t);
+    return t;
+  }
+
+  function archive(s) {    var runs = read(STORE.runs) || [];
+    runs.unshift({
+      seed: s.seed,
+      endedAt: new Date().toISOString(),
+      turns: s.log.length,
+      hp: s.hp,
+      danger: s.danger,
+      death: s.death,
+      markdown: HBJ.toMarkdown(s),
+      share: HBJ.shareText(s)
+    });
+    if (runs.length > 50) runs = runs.slice(0, 50);
+    write(STORE.runs, runs);
+    if (!state.storageOK) notice('#game-notice', '浏览器不允许本地存储，这一局不会被存档。');
+  }
+
+  function renderHistory() {
+    var runs = read(STORE.runs) || [];
+    if (!runs.length) { $('#history-box').hidden = true; return; }
+    $('#history-box').hidden = false;
+    $('#history-list').innerHTML = runs.slice(0, 5).map(function (r, i) {
+      return '<li><span class="seed">' + escapeHtml(r.seed) + '</span>第 ' + r.turns + ' 回合结束 · ' +
+        (r.death ? r.death.riskZh + '档' : '') +
+        ' <button class="linkish" data-idx="' + i + '">用这个种子再来一局</button></li>';
+    }).join('');
+    Array.prototype.forEach.call($('#history-list').querySelectorAll('button'), function (b) {
+      b.addEventListener('click', function () {
+        var runs2 = read(STORE.runs) || [];
+        var r = runs2[Number(b.dataset.idx)];
+        if (r) { $('#seed-input').value = r.seed; show('start'); notice('#start-notice', ''); }
+      });
+    });
+  }
+
+  function download(filename, text) {
+    var blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+  }
+
+  function exportMd(s) {
+    download('活不过今晚_' + HBJ.stamp(s.startedAt) + '.md', HBJ.toMarkdown(s));
+  }
+
+  async function share(s) {
+    var text = HBJ.shareText(s);
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        alert('已复制。把它发出去吧。');
+        return;
+      }
+      throw new Error('no clipboard');
+    } catch (e) {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      alert('浏览器不允许自动复制，这段文字已选中，请手动复制：\n\n' + text);
+      ta.remove();
+    }
+  }
+
+  /* ---------------- 启动 ---------------- */
+  function boot() {
+    state.cfg = loadConfig();
+    if (state.cfg.fromLocal) $('#cfg-local-note').hidden = false;
+    $('#cfg-base').value = state.cfg.baseUrl;
+    $('#cfg-model').value = state.cfg.model;
+    $('#cfg-anchor').value = state.cfg.anchor || '';
+    $('#cfg-key').value = state.cfg.apiKey ? '••••••••（已保存）' : '';
+    $('#cfg-key').addEventListener('focus', function () {
+      if (this.value.indexOf('•') === 0) this.value = '';
+    });
+
+    var saved = read(STORE.current);
+    if (saved && !saved.ended && saved.narration) {
+      $('#resume-box').hidden = false;
+      $('#resume-turn').textContent = saved.turn;
+    }
+
+    if (!state.cfg.apiKey) { show('setup'); }
+    else { show('start'); }
+
+    $('#btn-save').addEventListener('click', function () {
+      var key = $('#cfg-key').value.trim();
+      if (!key || key.indexOf('•') === 0) key = state.cfg.apiKey;
+      var cfg = {
+        baseUrl: ($('#cfg-base').value.trim() || 'https://api.deepseek.com/v1'),
+        model: ($('#cfg-model').value.trim() || 'deepseek-chat'),
+        apiKey: key,
+        anchor: $('#cfg-anchor').value.trim().slice(0, 1200)
+      };
+      if (!cfg.apiKey) { notice('#cfg-notice', '还没有填 Key。'); return; }
+      if (state.cfg.fromLocal) { cfg.apiKey = state.cfg.apiKey; }
+      write(STORE.config, cfg);
+      state.cfg = cfg;
+      notice('#cfg-notice', '');
+      show('start');
+    });
+
+    $('#btn-settings').addEventListener('click', function () { show('setup'); });
+    $('#btn-settings-2').addEventListener('click', function () { show('setup'); });
+    $('#btn-diag').addEventListener('click', function () { diagnose(); });
+    if (typeof location !== 'undefined' && location.protocol === 'file:') {
+      var fh = $('#file-hint');
+      if (fh) fh.hidden = false;
+    }
+
+    $('#btn-lucky').addEventListener('click', function () {
+      var arr = HBJ.SEED_POOL;
+      $('#seed-input').value = arr[Math.floor(Date.now() % arr.length)];
+    });
+
+    $('#btn-start').addEventListener('click', function () {
+      var seed = $('#seed-input').value.trim();
+      notice('#start-notice', '');
+      startRun(seed || undefined);
+    });
+
+    $('#btn-resume').addEventListener('click', function () {
+      var saved2 = read(STORE.current);
+      if (!saved2) { $('#resume-box').hidden = true; return; }
+      state.cfg = state.cfg || loadConfig();
+      state.provider = buildProvider();
+      state.engine = HBJ.createEngine({ provider: state.provider, rngSeed: Date.now(), anchor: state.cfg.anchor });
+      state.engine.restore(saved2);
+      show('game');
+      var lastRec = saved2.log && saved2.log.length ? saved2.log[saved2.log.length - 1] : null;
+      setEcho(lastRec ? lastRec.option : '');
+      showTurn({ narration: saved2.narration, degraded: false });
+    });
+
+    $('#btn-random').addEventListener('click', function () { pick('random'); });
+    $('#btn-again').addEventListener('click', function () {
+      state.engine = null;
+      notice('#start-notice', '');
+      show('start');
+    });
+
+    renderHistory();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>

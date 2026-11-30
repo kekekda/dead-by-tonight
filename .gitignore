@@ -1,0 +1,15 @@
+# 本地预填的 API Key —— 永远不提交，永远不推
+config.local.js
+*.key
+.env
+
+# dist 下只保留单文件产物；实机导出的正文样本、草稿一律不进仓库
+/dist/**
+!/dist/活不过今晚.html
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+$RECYCLE.BIN/
