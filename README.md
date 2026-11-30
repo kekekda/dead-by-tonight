@@ -12,7 +12,10 @@
 
 ## 怎么玩
 
-三种方式，选一种：
+**线上就能玩：<https://kekekda.github.io/dead-by-tonight/>**
+（手机也能开；第一次进要填你自己的 API Key，页面不存任何东西到作者这边。）
+
+本地三种方式，选一种：
 
 1. **双击就能玩（推荐发给朋友的那种）**
    直接打开 `dist/活不过今晚.html`。单文件、零依赖、离线也能开；联网只为了跟模型说话。
@@ -22,7 +25,17 @@
    想用本地服务起：`py -m http.server 8000`，然后访问 `http://localhost:8000/`。
 
 3. **部署到 GitHub Pages**
-   把仓库推到 GitHub，在 Settings → Pages 里选 `main` 分支根目录。页面本身不需要任何构建步骤。
+   已经部署好了（根目录 main 分支）。页面本身不需要任何构建步骤。
+
+   推代码时注意：国内网络常出现「api.github.com 通、github.com:443 被重置」，于是
+   `git push` 必失败。备用通道：
+
+   ```powershell
+   $env:GH_TOKEN = (gh auth token)
+   node tools/push-via-api.mjs --repo kekekda/dead-by-tonight --message "说明"
+   ```
+
+   它用 Git Data API 把当前工作区整棵打包成一个提交写进远端（本地历史不动）。
    注意两点：公开仓的 Pages 免费，**私有仓需要 GitHub Pro**；另外 `github.io` 在部分网络环境下访问不稳定，所以主渠道仍然是单文件直发。
 
 ## 先拿到一把「钥匙」
